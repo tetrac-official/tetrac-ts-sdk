@@ -71,6 +71,39 @@ describe("request building", () => {
     expect(new Headers(init!.headers).get("content-type")).toBe("application/json");
   });
 
+  it("sends exchanges.read as a POST with the action envelope", async () => {
+    const { calls, fetchImpl } = harness(() => ({ body: { success: true, exchange: "binance", code: 0, data: [] } }));
+    const ttc = new TtcClient({ authToken: "t", publicKey: "p", fetch: fetchImpl });
+
+    await ttc.exchanges.read({
+      method: "getBestBidAsk",
+      exchange: "binance",
+      symbol: "BTCUSDT",
+      apiKey: "k",
+      apiSecret: "s",
+    });
+
+    const { url, init } = calls[0]!;
+    // GET on this route is discovery-only; authenticated reads must POST.
+    expect(init!.method).toBe("POST");
+    expect(new URL(url).pathname).toBe("/api/v1/exchanges");
+    expect(JSON.parse(init!.body as string)).toEqual({
+      exchangeName: "binance",
+      method: "getBestBidAsk",
+      params: { symbol: "BTCUSDT" },
+      credentials: { apiKey: "k", apiSecret: "s" },
+    });
+  });
+
+  it("omits params.symbol for exchanges.read methods that take none", async () => {
+    const { calls, fetchImpl } = harness(() => ({ body: { success: true, data: [] } }));
+    const ttc = new TtcClient({ authToken: "t", publicKey: "p", fetch: fetchImpl });
+
+    await ttc.exchanges.read({ method: "getBalance", exchange: "binance", apiKey: "k", apiSecret: "s" });
+
+    expect(JSON.parse(calls[0]!.init!.body as string).params).toEqual({});
+  });
+
   it("surfaces the x402 receipt header", async () => {
     const onReceipt = vi.fn();
     const { fetchImpl } = harness(() => ({ body: { success: true, data: [] }, headers: { "x-x402-receipt": "receipt-abc" } }));

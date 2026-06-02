@@ -21,12 +21,24 @@ export class ExchangesResource {
   /**
    * Read-only dispatcher: tickers, best bid/ask, positions, balance, orders,
    * trade history. Account-data methods require `apiKey`/`apiSecret`/`passphrase`.
-   * `GET /api/v1/exchanges`
+   *
+   * `POST /api/v1/exchanges` — `GET` on this route is discovery-only (it returns
+   * the supported-exchanges/methods catalog and is unauthenticated); every
+   * authenticated read must be a `POST` with the `{ exchangeName, method,
+   * params, credentials }` envelope, same as {@link execute}.
    */
   async read<T = Json>(params: ExchangeReadParams): Promise<ExchangeResponse<T>> {
     if (!params?.method) throw new TtcConfigError("exchanges.read requires a `method`.");
     if (!params?.exchange) throw new TtcConfigError("exchanges.read requires an `exchange`.");
-    return this.http.request("GET", "/api/v1/exchanges", { query: params });
+    const { method, exchange, symbol, apiKey, apiSecret, passphrase } = params;
+    const body = {
+      exchangeName: exchange,
+      method,
+      // Method-specific args go in `params`; `getBestBidAsk` et al. need a symbol.
+      params: symbol !== undefined ? { symbol } : {},
+      credentials: { apiKey, apiSecret, passphrase },
+    };
+    return this.http.request("POST", "/api/v1/exchanges", { body });
   }
 
   /**

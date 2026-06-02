@@ -24,7 +24,7 @@ import {
   X402Signer,
   type X402SignerOptions,
 } from "./auth/index.js";
-import { DEFAULT_BASE_URL } from "./config.js";
+import { resolveBaseUrl } from "./config.js";
 import { TtcConfigError } from "./errors.js";
 import { type FetchLike, HttpClient } from "./http.js";
 import { AuthResource } from "./resources/auth.js";
@@ -35,7 +35,11 @@ import { ScannerResource } from "./resources/scanner.js";
 
 /** Options for constructing a {@link TtcClient}. */
 export interface TtcClientOptions {
-  /** API origin. Defaults to `https://ttc.box`. */
+  /**
+   * API origin. When omitted, falls back to the `TTC_BASE_URL` environment
+   * variable (e.g. `http://localhost:3000` for local dev), then to the
+   * production default `https://ttc.box`.
+   */
   baseUrl?: string;
 
   // ── Session auth (use both together) ──
@@ -105,7 +109,7 @@ export class TtcClient {
 
     this.authenticator = resolveAuthenticator(options);
     this.http = new HttpClient({
-      baseUrl: options.baseUrl ?? DEFAULT_BASE_URL,
+      baseUrl: options.baseUrl ?? resolveBaseUrl(),
       fetch: fetchImpl,
       authenticator: this.authenticator,
       timeout: options.timeout ?? 30_000,

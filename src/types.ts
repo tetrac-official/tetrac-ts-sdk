@@ -333,7 +333,7 @@ export type ExchangeName =
   | "orderly" | "ostium" | "pacifica" | "papertrade" | "paradex" | "phemex"
   | "phoenix" | "propr" | "reya" | "standx" | "variational" | "vest" | "woox";
 
-/** Read-only methods accepted by `GET /api/v1/exchanges`. */
+/** Read-only methods dispatched via `POST /api/v1/exchanges`. */
 export type ExchangeReadMethod =
   | "getTickers"
   | "getBestBidAsk"
@@ -362,7 +362,7 @@ export interface ExchangeCredentials {
   passphrase?: string;
 }
 
-/** Query parameters for {@link ExchangesResource.read}. */
+/** Parameters for {@link ExchangesResource.read} (sent as a `POST` body). */
 export interface ExchangeReadParams extends ExchangeCredentials {
   /** Read method to dispatch. Required. */
   method: ExchangeReadMethod;

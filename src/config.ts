@@ -9,6 +9,19 @@
 /** Production API origin. */
 export const DEFAULT_BASE_URL = "https://ttc.box";
 
+/**
+ * Resolve the API origin to use when the caller doesn't pass `baseUrl`
+ * explicitly. Honors the `TTC_BASE_URL` environment variable (handy for
+ * pointing the SDK at a local dev server, e.g. `http://localhost:3000`) and
+ * falls back to {@link DEFAULT_BASE_URL}. The `process` guard keeps this safe
+ * in browsers and other non-Node runtimes where `process` is undefined.
+ */
+export function resolveBaseUrl(): string {
+  const fromEnv =
+    typeof process !== "undefined" ? process.env?.TTC_BASE_URL?.trim() : undefined;
+  return fromEnv ? fromEnv : DEFAULT_BASE_URL;
+}
+
 /** SDK version, surfaced in the default `User-Agent`. */
 export const SDK_VERSION = "0.1.0";
 
