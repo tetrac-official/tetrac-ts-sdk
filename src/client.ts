@@ -9,8 +9,10 @@
  *
  * @example x402 micropayment auth (pay-per-call, $0.05 USDC on Solana)
  * ```ts
+ * import { X402Signer } from "@tetrac/sdk/x402"; // separate subpath — see below
+ *
  * const ttc = new TtcClient({
- *   x402: { keypair: process.env.SOLANA_SECRET_KEY!, rpcUrl: process.env.SOLANA_RPC! },
+ *   x402: new X402Signer({ keypair: process.env.SOLANA_SECRET_KEY!, rpcUrl: process.env.SOLANA_RPC! }),
  * });
  * const oi = await ttc.markets.openInterest(); // sends a payment, then the request
  * ```
@@ -19,12 +21,12 @@
 import {
   type Authenticator,
   NoAuthenticator,
+  type PaymentSigner,
   SessionAuthenticator,
   X402Authenticator,
-  X402Signer,
-  type X402SignerOptions,
 } from "./auth/index.js";
 import { resolveBaseUrl } from "./config.js";
+import type { CredentialProvider } from "./credentials/index.js";
 import { TtcConfigError } from "./errors.js";
 import { type FetchLike, HttpClient } from "./http.js";
 import { ExchangesResource } from "./resources/exchanges.js";
@@ -48,8 +50,35 @@ export interface TtcClientOptions {
   publicKey?: string;
 
   // ── x402 auth (used when no session is configured) ──
-  /** Configure on-chain micropayment auth. */
-  x402?: X402SignerOptions;
+  /**
+   * A pre-built payment signer for pay-per-call auth.
+   *
+   * Takes an instance rather than options because constructing one requires
+   * `@solana/web3.js`, and the core entry must not import it — see
+   * {@link PaymentSigner}. Build it from the `@tetrac/sdk/x402` subpath:
+   *
+   * ```ts
+   * import { X402Signer } from "@tetrac/sdk/x402";
+   * new TtcClient({ x402: new X402Signer({ keypair, rpcUrl }) });
+   * ```
+   */
+  x402?: PaymentSigner;
+
+  /**
+   * Where exchange API credentials come from, when they are not passed inline
+   * on the call.
+   *
+   * This is the one line that differs between a local agent and a browser app:
+   *
+   * ```ts
+   * import { EnvCredentials }   from "@tetrac/sdk/node";     // agent: .env
+   * import { EncryptedVault }   from "@tetrac/sdk/browser";  // browser: at rest, on device
+   * import { MemoryCredentials } from "@tetrac/sdk/credentials"; // either: session only
+   * ```
+   *
+   * Optional. Without it, `exchanges` calls must carry credentials inline.
+   */
+  credentials?: CredentialProvider;
 
   /** Custom fetch implementation. Defaults to the global `fetch` (Node 18+). */
   fetch?: FetchLike;
@@ -76,7 +105,7 @@ function resolveAuthenticator(options: TtcClientOptions): Authenticator {
     return new SessionAuthenticator(options.authToken!, options.publicKey!);
   }
 
-  if (options.x402) return new X402Authenticator(new X402Signer(options.x402));
+  if (options.x402) return new X402Authenticator(options.x402);
 
   // Nothing configured — requests will 401/402. Allowed so callers can supply
   // a pre-signed header through `defaultHeaders` if they really want to.
@@ -118,7 +147,7 @@ export class TtcClient {
     this.markets = new MarketsResource(this.http);
     this.scanner = new ScannerResource(this.http);
     this.intelligence = new IntelligenceResource(this.http);
-    this.exchanges = new ExchangesResource(this.http);
+    this.exchanges = new ExchangesResource(this.http, options.credentials);
   }
 
   /**
@@ -126,7 +155,7 @@ export class TtcClient {
    * payer address or wiring an `onPayment` log. Returns `undefined` for
    * session / no auth.
    */
-  get x402(): X402Signer | undefined {
+  get x402(): PaymentSigner | undefined {
     return this.authenticator instanceof X402Authenticator ? this.authenticator.x402 : undefined;
   }
 }

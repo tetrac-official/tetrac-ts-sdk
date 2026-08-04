@@ -52,12 +52,64 @@
         "default": "./dist/crypto/index.cjs"
       }
     },
+    "./x402": {
+      "import": {
+        "types": "./dist/x402/index.d.ts",
+        "default": "./dist/x402/index.js"
+      },
+      "require": {
+        "types": "./dist/cjs/x402/index.d.ts",
+        "default": "./dist/x402/index.cjs"
+      }
+    },
+    "./credentials": {
+      "import": {
+        "types": "./dist/credentials/index.d.ts",
+        "default": "./dist/credentials/index.js"
+      },
+      "require": {
+        "types": "./dist/cjs/credentials/index.d.ts",
+        "default": "./dist/credentials/index.cjs"
+      }
+    },
+    "./node": {
+      "import": {
+        "types": "./dist/node/index.d.ts",
+        "default": "./dist/node/index.js"
+      },
+      "require": {
+        "types": "./dist/cjs/node/index.d.ts",
+        "default": "./dist/node/index.cjs"
+      }
+    },
+    "./browser": {
+      "import": {
+        "types": "./dist/browser/index.d.ts",
+        "default": "./dist/browser/index.js"
+      },
+      "require": {
+        "types": "./dist/cjs/browser/index.d.ts",
+        "default": "./dist/browser/index.cjs"
+      }
+    },
     "./package.json": "./package.json"
   },
   "typesVersions": {
     "*": {
       "crypto": [
         "./dist/crypto/index.d.ts"
+      ],
+      "x402": [
+        "./dist/x402/index.d.ts"
+      ],
+      "credentials": [
+        "./dist/credentials/index.d.ts"
+      ],
+      "node": [
+        "./dist/node/index.d.ts"
+      ],
+      "browser": [
+        "./dist/browser/index.d.ts"
       ]
     }
   },
@@ -82,12 +134,29 @@
     "prepublishOnly": "npm run clean && npm run typecheck && npm run test && npm run build"
   },
   "dependencies": {
+    "@noble/ciphers": "2.2.0",
+    "@noble/curves": "2.2.0",
     "@noble/hashes": "2.2.0",
-    "@solana/spl-token": "0.4.15",
-    "@solana/web3.js": "1.98.4"
+    "@scure/base": "2.2.0"
+  },
+  "peerDependencies": {
+    "@solana/spl-token": "^0.4.15",
+    "@solana/web3.js": "^1.98.4"
+  },
+  "peerDependenciesMeta": {
+    "@solana/spl-token": {
+      "optional": true
+    },
+    "@solana/web3.js": {
+      "optional": true
+    }
   },
   "devDependencies": {
+    "@solana/spl-token": "0.4.15",
+    "@solana/web3.js": "1.98.4",
     "@types/node": "26.1.2",
+    "fake-indexeddb": "6.2.5",
+    "jsdom": "30.0.1",
     "tsup": "8.5.1",
     "typescript": "7.0.2",
     "vitest": "4.1.10"

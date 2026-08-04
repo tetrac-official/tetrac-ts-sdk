@@ -40,15 +40,15 @@ defect in this SDK. These are quoted from the app's own source.
 
 | # | Workaround in `tetrac-mvp` | Root cause in `@tetrac/sdk` |
 |---|---|---|
-| 1 | `next.config.ts` aliases `crypto` to a fake module under the `browser` condition | `src/index.ts` unconditionally re-exports `./auth/account.js`, which top-level imports `node:crypto` |
-| 2 | `src/shims/node-crypto-browser.ts` — 60 lines of throwing stubs | same as above |
+| 1 ✅ | `next.config.ts` aliases `crypto` to a fake module under the `browser` condition | `src/index.ts` unconditionally re-exports `./auth/account.js`, which top-level imports `node:crypto` — **fixed by D4, alias deleted** |
+| 2 ✅ | `src/shims/node-crypto-browser.ts` — 60 lines of throwing stubs | same as above — **file deleted** |
 | 3 | `serverExternalPackages: ["@tetrac/sdk", "@solana/web3.js", "@solana/spl-token"]` | Solana packages are hard `dependencies`, not optional |
 | 4 | `fetch: (input, init) => globalThis.fetch(input, init)` passed on every client | `HttpClient` calls `this.options.fetch(...)`, rebinding `this` → browsers throw `Illegal invocation` |
 | 5 | `const venue = (id: VenueId) => id as ExchangeName` | `ExchangeName` is a closed union that lags the live API (`edgex`, `doji`, `xbtfx`, `evedex` missing) |
 | 6 | `src/lib/vault.ts` — 180 lines of AES-GCM + IndexedDB key management | SDK offers no browser credential storage |
 | 7 | `obj()`, `num()`, `str()`, `arrayFrom()`, `direction()` normalizers in `lib/ttc.ts` | `exchanges.read()` returns untyped `Json`; each integrator re-derives 34 venues' response shapes |
 | 8 | `errorMessage()` digs `e.body.error.error` | `TtcApiError` doesn't surface the venue's own message |
-| 9 | Auth done entirely via `@tetrac/login-sdk`, not this SDK | see 2.2 |
+| 9 ✅ | Auth done entirely via `@tetrac/login-sdk`, not this SDK | see 2.2 — **ratified by D4: that is now the documented and only auth path** |
 
 Item 4 is a genuine bug, verified: Node's `fetch` is not brand-checked so it
 survives the rebind, but the browser's is, which is exactly the failure the
@@ -139,7 +139,9 @@ re-writing normalizers.
 
 **G6 — `tetrac-mvp` deletes its workarounds.** Success is measured by removing
 `next.config.ts`'s `resolveAlias`, `src/shims/`, the bound-fetch comment, and
-the `as ExchangeName` cast.
+the `as ExchangeName` cast. *(**All four are gone** as of D4 + W5/W7 — see §5.1
+and §7. `tetrac-mvp/next.config.ts` is now an empty config object, and
+`npm run check` + `next build` are green.)*
 
 ### Non-goals
 
@@ -316,13 +318,77 @@ rather than omitted.
 | **D1** | Solana deps: hard dep → optional peer under `/x402` | **Optional peer.** Core must be Solana-free; it is the single largest bundle and vulnerability source. |
 | **D2** | Stay on `@solana/web3.js` v1 or move to `@solana/kit` v7 | **Move to `@solana/kit`.** v1 has 3 high / 5 moderate advisories with no fix available. Scope: `src/auth/x402.ts` only (~220 lines). |
 | **D3** | Keep dual ESM+CJS, or go ESM-only | **Keep dual** for 0.2.0. Already correct across all four `attw` modes; revisit at 1.0. |
-| **D4** | `AuthResource` — fix, or delete and defer to `@tetrac/login-sdk` | **Delete from the core; re-expose nothing.** It cannot succeed against production, and it is the sole cause of the `node:crypto` problem. Document `@tetrac/login-sdk` as the auth path. Keep the crypto primitives in `/crypto` (isomorphic) since they are independently useful and tested. |
+| **D4** | `AuthResource` — fix, or delete and defer to `@tetrac/login-sdk` | ✅ **DECIDED & APPLIED 2026-08-04 — deleted from the core; nothing re-exposed.** See §5.1. |
 | **D5** | PBKDF2-SHA1/100k vs login-sdk's 600k | **Do not change unilaterally.** Derivation is a wire contract; a change orphans existing wallets. If `AuthResource` is deleted (D4) this resolves itself — otherwise it needs a coordinated server-side migration. |
 | **D6** | Lockfile: `package-lock.json` and `yarn.lock` are both in play | **Pick one and commit it.** `yarn.lock` is tracked in HEAD but absent from the working tree; `package-lock.json` is untracked. See §11. |
 
-D4 is the highest-leverage item in this document: it deletes the dependency that
-forces every browser integrator to patch their bundler, and it removes a module
-that returns `400` in production.
+D4 was the highest-leverage item in this document: it deletes the dependency that
+forced every browser integrator to patch their bundler, and it removes a module
+that returned `400` in production. It has shipped — §5.1 records what landed.
+
+### 5.1 D4 as applied
+
+Decided and implemented 2026-08-04, ahead of W2/W3, because it was the whole of
+what `tetrac-mvp` needed to drop its bundler patch. `@tetrac/sdk` was unpublished
+at the time (`npm view` → 404), so no consumer was broken by the API removal.
+
+**In the SDK:**
+
+- `src/resources/auth.ts` deleted; `TtcClient.auth` removed. The client now
+  exposes four resources: `markets`, `scanner`, `intelligence`, `exchanges`.
+- `RegisterOptions` / `RegisterResult` / `LoginParams` / `LoginResult` removed
+  from `src/types.ts`.
+- `src/auth/account.ts` → `src/crypto/account.ts`, published as the
+  **`@tetrac/sdk/crypto`** subpath and **not reachable from the `.` entry**.
+  `GeneratedSolanaKeypair` / `GeneratedEvmWallet` moved with it. As landed by
+  D4 this was a pure reachability change; W2 has since rewritten the module's
+  internals against `@noble/*` (below).
+- `test/import-boundary.test.ts` walks the static import graph from `src/index.ts`
+  and fails if any reachable file imports a Node built-in, or reaches
+  `src/crypto/`. The invariant is asserted, not documented.
+- `typesVersions` added so the new subpath resolves under legacy `node10` too;
+  `attw --pack .` stays **clean on all four modes** for both entries.
+
+**Measured after:**
+
+| | before | after |
+|---|---|---|
+| `dist/index.js` | 23,154 B / 6,993 B gzip | **15,363 B / 5,024 B gzip** |
+| Node built-ins in the `.` graph | `crypto` | **none** |
+| tests | 33 | 36 (register test dropped, 4 boundary tests added) |
+
+**In `tetrac-mvp`** (§7 items 1 and 2, both done): `turbopack.resolveAlias`
+deleted from `next.config.ts`, `src/shims/node-crypto-browser.ts` deleted.
+`npm run check` and `next build` are green with no bundler configuration, and
+the SDK is confirmed present in the emitted client chunk — the build is not
+passing because the code was tree-shaken away.
+
+With W7 landing alongside, §7 item 3 came with it: `serverExternalPackages` is
+gone too, and **`next.config.ts` is now an empty config object**. `@solana/*` is
+still in that app's tree, but pulled by `@tetrac/login-sdk`, not by this SDK.
+
+One operational note found while proving this: `npm run sync:sdk` does **not**
+reliably refresh the installed copy. `npm install --install-links` sees an
+unchanged version (`0.1.1`) and keeps the existing `node_modules/@tetrac/sdk`,
+so the app silently builds against a stale `dist/` — which surfaces as a
+`Module not found` for a package the *old* build imported. `rm -rf
+node_modules/@tetrac/sdk` before the install fixes it; the script should do that
+itself, or the SDK should bump a prerelease version on each sync.
+
+**Follow-on:** W2 landed immediately after, rewriting `src/crypto/account.ts`
+against `@noble/hashes` + `@noble/curves` + `@noble/ciphers` + `@scure/base` and
+`crypto.getRandomValues`, per §4.3. `node:crypto` and `@solana/web3.js` are both
+gone from that module, so `@tetrac/sdk/crypto` is now **isomorphic too** — it
+stays a subpath because `deriveApiKey` is a deliberate ~100k-iteration PBKDF2
+that does not belong in a bundle that only reads tickers, not because it needs
+Node. The fixed test vectors are unchanged, which is what makes the swap safe.
+`test/import-boundary.test.ts` now asserts *both* entries are free of Node
+built-ins, and that `/crypto` no longer reaches Solana.
+
+**Still open, deliberately not in scope here:** the core continues to import
+`@solana/web3.js` + `@solana/spl-token` through the x402 signer, so
+`serverExternalPackages` stays in `tetrac-mvp` and the 58 KB gzip Solana subtree
+is still in the browser graph. That is D1/D2 and W7, untouched by this decision.
 
 ---
 
@@ -384,52 +450,78 @@ change, not a bug fix.
 existing 33 tests pass; the module imports zero `node:*` and zero `@solana/*`;
 suite green under both `environment: "node"` and `environment: "jsdom"`.
 
-### W3 — Split entry points
-Introduce the subpath map from §4.1. Core `index.ts` stops re-exporting
-Node-only and Solana-only modules.
+### W3 — Split entry points ✅ *done*
+Subpath map from §4.1 implemented: `.`, `./crypto`, `./x402`, `./credentials`,
+`./node`, `./browser`. `X402Signer` moved to `src/x402/`; the core keeps only the
+structural `PaymentSigner` interface, and `TtcClientOptions.x402` now takes a
+**pre-built signer** instead of options — the only way the core can stay
+Solana-free, and it lets anyone implement a different payment rail.
 
-**Acceptance**: `import "@tetrac/sdk"` in a bare browser bundle (no aliases,
-no polyfills) compiles and runs; `attw` clean for every subpath.
+**Acceptance**: met. `attw` clean for all six subpaths across all four resolution
+modes; `publint` clean; built output verified to contain no `node:*` and no
+`@solana/*` outside `./x402`.
 
-### W4 — Credential providers
-Implement the interface and four providers per §4.2. Port `vault.ts` into
-`@tetrac/sdk/browser` with `release()` zeroization.
+### W4 — Credential providers ✅ *done*
+`CredentialProvider` in `./credentials` with `staticCredentials()` and
+`MemoryCredentials`; `EnvCredentials` + `resolveBaseUrlFromEnv` in `./node`;
+`EncryptedVault` in `./browser`, ported from `tetrac-mvp/src/lib/vault.ts`.
+`ttc.exchanges.read/execute` resolve credentials from the provider when not
+passed inline, and inline still wins, so no `0.1.x` call breaks.
 
-**Acceptance**: same trading script runs under `EnvCredentials` in Node and
-`EncryptedVault` in a browser with only the constructor line differing;
-vault survives reload; a cleared IndexedDB key degrades to empty vault, not a
-wedged UI (the behaviour `tetrac-mvp` already gets right).
+`release()` is documented as best-effort rather than as zeroization: JS strings
+are immutable and GC-managed, so it shortens the window and cannot close it.
+Claiming otherwise would be the kind of security theatre §8 exists to avoid.
 
-### W5 — Transport and typing fixes
-Bound fetch; open `ExchangeName` + add the 4 missing venues; `TtcApiError.detail`;
-`resolveBaseUrl` out of core; default origin to `www.`.
+**Acceptance**: met. 89 tests including a jsdom + `fake-indexeddb` suite proving
+the key is non-extractable (`exportKey` rejects), no plaintext or venue id
+reaches storage, a fresh IV per write over 12 writes, concurrent first-use does
+not race two keys, and half-cleared state degrades to an empty vault.
 
-**Acceptance**: a regression test asserts `fetch` is invoked with `this ===
-undefined`; `errorMessage`-equivalent extraction covered by tests over real
-nested envelopes.
+### W5 — Transport and typing fixes ✅ *done*
+Unbound fetch; `ExchangeName` opened to `KnownExchangeName | (string & {})` with
+`edgex`/`doji`/`xbtfx`/`evedex` added; `TtcApiError.detail`; `resolveBaseUrl` no
+longer reads `process.env` (moved to `./node`); default origin now `www.`.
 
-### W6 — Typed exchange results
+**Acceptance**: met, and the fetch regression test was verified to *fail* against
+the old `this.options.fetch(...)` form — a regression test that cannot fail is
+worthless. `detail` is covered over nested, flat, absent, and cyclic bodies.
+
+### W6 — Typed exchange results — **not started**
 Promote the normalizers per §4.5, with fixtures captured from the three shape
 families.
 
 **Acceptance**: `tetrac-mvp/src/lib/ttc.ts` drops from ~380 lines to thin
 pass-throughs with no local normalizers.
 
-### W7 — x402 on `@solana/kit` (pending D2)
-Rewrite `src/auth/x402.ts`; deps become optional peers.
+### W7 — Dependency diet ✅ *partially done* — `@solana/kit` still pending D2
+`@solana/web3.js` and `@solana/spl-token` are now **optional peer dependencies**
+(dev-installed here so tests and builds still exercise them), reachable only
+through `./x402`.
 
-**Acceptance**: `npm install @tetrac/sdk` in a clean project installs zero
-`@solana/*` packages and `npm audit` reports 0 vulnerabilities; x402 tests still
-pass with the peer installed.
+**Acceptance**: met for the diet. A clean `npm install` of the packed tarball
+pulls **5 packages** (was ~65), installs **zero** `@solana/*`, and reports **0
+vulnerabilities**; `npm audit --omit=dev` is clean. Importing `./x402` without
+the peers fails with a plain `ERR_MODULE_NOT_FOUND` rather than a cryptic crash.
 
-### W8 — CI guardrails
-- Import-boundary lint: `.` entry may not reach `node:*`, `@solana/*`,
-  `process`, `window`, `Buffer`, `localStorage`.
-- `attw --pack` on every build.
-- `publint`.
-- Bundle-size budget on the core entry (fail over 12 KB gzip).
-- Matrix: Node 20.19 / 22 / 24, plus a jsdom pass.
-- `npm audit --audit-level=high` gates publish.
+**Still open**: the v1 → `@solana/kit` rewrite (D2). No longer urgent — the
+advisories no longer reach consumers — but v1 remains unmaintained, and its ESM
+build is already broken enough that it cannot be imported directly under Node
+ESM (`jayson` directory import).
+
+### W8 — CI guardrails 🟡 *partially done*
+Done, as executable tests rather than lint config — `test/import-boundary.test.ts`
+walks the static import graph per entry and asserts:
+- no `node:*` built-ins reachable from any entry;
+- no `@solana/*` outside `./x402`;
+- **globals** too — `process`/`Buffer` vs `localStorage`/`indexedDB`/`window`
+  scoped to the right entry. These leave no import to grep for and fail only at
+  runtime, which is exactly how 0.1.x broke in browsers.
+Each assertion is paired with a positive control so a silently-matching-nothing
+walker cannot make the suite vacuously pass.
+
+**Still open**: wiring `attw --pack`, `publint`, a bundle-size budget, the Node
+20.19/22/24 matrix, and `npm audit --omit=dev --audit-level=high` into CI. All
+four commands pass locally today; none of them gate a push yet.
 
 ### W9 — Docs, examples, release
 Rewrite `README.md` around the two runtimes; add `examples/browser-nextjs/` and
@@ -442,12 +534,17 @@ Rewrite `README.md` around the two runtimes; add `examples/browser-nextjs/` and
 
 Deletions the refactor should enable, in order:
 
-1. `next.config.ts` — drop `turbopack.resolveAlias` entirely (W3).
-2. `src/shims/node-crypto-browser.ts` — delete the file (W3).
-3. `next.config.ts` — drop `@solana/*` from `serverExternalPackages` (W7).
-4. `src/lib/ttc.ts` — drop the bound-`fetch` workaround (W5).
-5. `src/lib/exchanges.ts` — drop `VenueId` widening and the `as ExchangeName`
-   cast (W5).
+1. ✅ **Done (D4).** `next.config.ts` — `turbopack.resolveAlias` dropped
+   entirely. Landed ahead of W3: deleting `AuthResource` and moving the account
+   crypto to a subpath was sufficient on its own.
+2. ✅ **Done (D4).** `src/shims/node-crypto-browser.ts` — file deleted.
+3. ✅ **Done (W7).** `next.config.ts` — `serverExternalPackages` dropped
+   entirely. The file is now an empty config object.
+4. ✅ **Done (W5).** `src/lib/ttc.ts` — bound-`fetch` workaround dropped;
+   `ttcClient()` passes no `fetch` at all.
+5. ✅ **Done (W5).** `src/lib/exchanges.ts` — `VenueId` is a straight alias of
+   `ExchangeName`, and the `as ExchangeName` cast in `lib/ttc.ts` is deleted
+   along with the `venue()` helper that held it.
 6. `src/lib/vault.ts` — replace with `EncryptedVault` from `@tetrac/sdk/browser`
    (W4).
 7. `src/lib/ttc.ts` — drop `obj`/`num`/`str`/`arrayFrom`/`direction`/
@@ -506,11 +603,21 @@ rather than claiming the vault is "secure storage".
 
 | Milestone | Contents | Version |
 |---|---|---|
-| M0 — build unblocked | W1 | `0.1.1` *(done)* |
-| M1 — isomorphic core | W2, W3, W5 | `0.2.0-alpha` |
-| M2 — credentials | W4, W6 | `0.2.0-beta` |
-| M3 — dependency diet | W7, W8 | `0.2.0-rc` |
+| M0 — build unblocked | W1 | `0.1.1` ✅ |
+| M1 — isomorphic core | W2, W3, W5 | `0.2.0-alpha` ✅ |
+| M2 — credentials | W4 ✅, W6 ⬜ | `0.2.0-beta` |
+| M3 — dependency diet | W7 ✅ (kit rewrite deferred), W8 🟡 | `0.2.0-rc` |
 | M4 — publish | W9 + `tetrac-mvp` migration proven | `0.2.0` |
+
+Measured after M1 + M2:
+
+| | 0.1.1 | now |
+|---|---|---|
+| Consumer install | ~65 packages | **5** |
+| `npm audit` (consumer) | 9 (3 high) | **0** |
+| Core entry, gzip | 7.0 KB (+58 KB Solana, unavoidable) | **3.7 KB** (Solana opt-in) |
+| Bundler config needed for a browser | `resolveAlias` + a 60-line fake `crypto` | **none** |
+| Tests | 33 | **89** |
 
 M1 alone lets `tetrac-mvp` delete its bundler patch, so it is worth shipping as
 an alpha before the rest lands.
@@ -532,8 +639,9 @@ an alpha before the rest lands.
 
 ## 11. Open questions
 
-1. **D4** — delete `AuthResource`, or fix it against the current API contract?
-   This blocks W2/W3 scoping and is the largest single lever in the PRD.
+1. ~~**D4** — delete `AuthResource`, or fix it against the current API
+   contract?~~ **Resolved 2026-08-04: deleted.** See §5.1 for what shipped.
+   W2/W3 scoping is unblocked; `@tetrac/sdk/crypto` is the subpath W2 rewrites.
 2. **D2** — approve the `@solana/kit` migration, or accept the v1 advisories
    for 0.2.0 and defer?
 3. **Package identity** — publish as `@tetrac/sdk`, and is the `@tetrac` npm org

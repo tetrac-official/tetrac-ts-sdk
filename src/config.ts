@@ -6,20 +6,35 @@
  * {@link X402SignerOptions} if the treasury, asset, or price ever changes.
  */
 
-/** Production API origin. */
-export const DEFAULT_BASE_URL = "https://tetrac.xyz";
+/**
+ * Production API origin.
+ *
+ * Note the `www.`, and do not "tidy" it away. The apex `tetrac.xyz` answers with
+ * a 308 to the www host, and browsers do not follow redirects on a CORS
+ * preflight — pointing at the apex fails every cross-origin request before it is
+ * sent. Harmless on a server, fatal in a browser, so the browser-safe form is
+ * the default.
+ */
+export const DEFAULT_BASE_URL = "https://www.tetrac.xyz";
 
 /**
- * Resolve the API origin to use when the caller doesn't pass `baseUrl`
- * explicitly. Honors the `TTC_BASE_URL` environment variable (handy for
- * pointing the SDK at a local dev server, e.g. `http://localhost:3000`) and
- * falls back to {@link DEFAULT_BASE_URL}. The `process` guard keeps this safe
- * in browsers and other non-Node runtimes where `process` is undefined.
+ * Resolve the API origin when the caller doesn't pass `baseUrl`.
+ *
+ * Reads nothing from the environment: this runs in the core, and the core is
+ * isomorphic. `process.env` does not exist in a browser, and under a bundler
+ * `process.env.TTC_BASE_URL` is *statically replaced at build time*, so an
+ * ambient read is either undefined or silently frozen to whatever the bundler
+ * saw — neither of which is the runtime configuration a caller expects.
+ *
+ * Node callers who want env-driven configuration should be explicit:
+ *
+ * ```ts
+ * import { resolveBaseUrlFromEnv } from "@tetrac/sdk/node";
+ * new TtcClient({ baseUrl: resolveBaseUrlFromEnv() });
+ * ```
  */
 export function resolveBaseUrl(): string {
-  const fromEnv =
-    typeof process !== "undefined" ? process.env?.TTC_BASE_URL?.trim() : undefined;
-  return fromEnv ? fromEnv : DEFAULT_BASE_URL;
+  return DEFAULT_BASE_URL;
 }
 
 /** SDK version, surfaced in the default `User-Agent`. Keep in sync with package.json. */

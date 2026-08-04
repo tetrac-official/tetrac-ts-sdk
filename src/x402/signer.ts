@@ -25,6 +25,8 @@ import {
   createTransferCheckedInstruction,
   getAssociatedTokenAddress,
 } from "@solana/spl-token";
+import { base58, base64 } from "@scure/base";
+import { utf8ToBytes } from "@noble/hashes/utils.js";
 import { X402 } from "../config.js";
 import { TtcConfigError, TtcPaymentError } from "../errors.js";
 
@@ -75,57 +77,29 @@ export interface X402SignerOptions {
   onPayment?: (receipt: X402PaymentReceipt) => void;
 }
 
-const B58_ALPHABET = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz";
-
-/** Decode a base58 string to bytes (no external dependency). */
-function base58Decode(input: string): Uint8Array {
-  const map = new Map<string, number>();
-  for (let i = 0; i < B58_ALPHABET.length; i++) map.set(B58_ALPHABET[i]!, i);
-
-  const bytes: number[] = [];
-  for (const char of input) {
-    const value = map.get(char);
-    if (value === undefined) {
-      throw new TtcConfigError(`Invalid base58 character in secret key: "${char}"`);
-    }
-    let carry = value;
-    for (let j = 0; j < bytes.length; j++) {
-      carry += bytes[j]! * 58;
-      bytes[j] = carry & 0xff;
-      carry >>= 8;
-    }
-    while (carry > 0) {
-      bytes.push(carry & 0xff);
-      carry >>= 8;
-    }
-  }
-  // Each leading "1" in base58 maps to a leading zero byte.
-  for (let k = 0; k < input.length && input[k] === "1"; k++) bytes.push(0);
-  return Uint8Array.from(bytes.reverse());
-}
-
-/** Normalize the various accepted secret-key forms into a {@link Keypair}. */
+/**
+ * Normalize the various accepted secret-key forms into a {@link Keypair}.
+ *
+ * base58 decoding comes from `@scure/base`. This module used to carry its own
+ * ~25-line decoder to avoid a dependency; it was correct (fuzzed against
+ * `@scure/base` over 5,000 keys, including leading-zero cases, with no
+ * mismatches) but it was hand-rolled parsing on the path that handles secret
+ * keys, and the audited implementation is already in the tree for base58
+ * *encoding* in `crypto/account.ts`.
+ */
 function resolveKeypair(value: KeypairLike): Keypair {
   if (value instanceof Keypair) return value;
   try {
-    if (typeof value === "string") return Keypair.fromSecretKey(base58Decode(value.trim()));
+    if (typeof value === "string") return Keypair.fromSecretKey(base58.decode(value.trim()));
     if (Array.isArray(value)) return Keypair.fromSecretKey(Uint8Array.from(value));
     if (value instanceof Uint8Array) return Keypair.fromSecretKey(value);
   } catch (cause) {
-    throw new TtcConfigError(`Failed to load Solana keypair from secret key: ${(cause as Error).message}`, { cause });
+    throw new TtcConfigError(
+      `Failed to load Solana keypair from secret key: ${(cause as Error).message}`,
+      { cause },
+    );
   }
   throw new TtcConfigError("x402 keypair must be a Keypair, Uint8Array, number[], or base58 string.");
-}
-
-/** Encode a UTF-8 string to base64 in both Node and browser runtimes. */
-function toBase64(value: string): string {
-  if (typeof Buffer !== "undefined") return Buffer.from(value, "utf-8").toString("base64");
-  // Browser fallback: encode UTF-8 safely before btoa.
-  const bytes = new TextEncoder().encode(value);
-  let binary = "";
-  for (const b of bytes) binary += String.fromCharCode(b);
-  // eslint-disable-next-line no-undef
-  return btoa(binary);
 }
 
 /**
@@ -214,6 +188,6 @@ export class X402Signer {
    */
   async createHeader(): Promise<string> {
     const receipt = await this.pay();
-    return `x402:${toBase64(JSON.stringify(receipt))}`;
+    return `x402:${base64.encode(utf8ToBytes(JSON.stringify(receipt)))}`;
   }
 }

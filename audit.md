@@ -6,6 +6,40 @@
 
 ---
 
+> ## Addendum — 2026-08-04 (PRD 001, decision D4)
+>
+> This audit describes 0.1.0 and is kept as written. Two changes since then move
+> the code it cites:
+>
+> - **`AuthResource` was deleted** (`src/resources/auth.ts`). It posted the
+>   pre-`login-sdk` payload shape and could not succeed against production.
+>   Account registration and login are now served by `@tetrac/login-sdk`, which
+>   is outside this audit's scope. Every finding and note anchored to
+>   `src/resources/auth.ts` describes code that no longer exists.
+> - **`src/auth/account.ts` moved to `src/crypto/account.ts`**, reachable only
+>   via the `@tetrac/sdk/crypto` subpath. Read the two Low findings below
+>   (PBKDF2-SHA1, EVP_BytesToKey/MD5) against that path.
+>
+> **The implementation of that module has since been rewritten (PRD 001, W2)**
+> and now warrants a fresh review. `node:crypto` and `@solana/web3.js` were
+> replaced by `@noble/hashes`, `@noble/curves`, `@noble/ciphers`, `@scure/base`,
+> and `crypto.getRandomValues`, making the module isomorphic. The **wire formats
+> are unchanged and pinned by fixed test vectors**, three of which are published
+> independently of this project — so the findings below, which are about the
+> schemes rather than the implementation, are unaffected. What a re-audit should
+> cover is the new surface: CSPRNG sourcing via `crypto.getRandomValues`, the
+> `@noble` / `@scure` supply chain, and the absence of `Buffer` zeroization
+> semantics that `node:crypto` never gave us either.
+>
+> Both Low findings stand, and their recommendation is now **explicitly
+> declined** for this package: derivation is a wire contract shared with the
+> Tetrac web client and Rust CLI, and this SDK is no longer the component that
+> registers accounts. Changing the parameters here would orphan existing
+> wallets without changing what any live account uses. `@tetrac/login-sdk`
+> already derives at 600k iterations for accounts it creates.
+
+---
+
 ## What was reviewed
 
 - **Auth & wallet generation**: PBKDF2 key derivation, AES-256-CBC encryption, Ed25519 + secp256k1 wallet generation (`src/auth/account.ts`, `src/resources/auth.ts`)

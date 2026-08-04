@@ -43,6 +43,20 @@ export class TtcTimeoutError extends TtcError {
   }
 }
 
+/** Pull the first usable string out of a possibly-nested error envelope. */
+function extractDetail(body: unknown, depth = 0): string | undefined {
+  if (typeof body === "string") return body.length > 0 ? body : undefined;
+  // Bound the walk: the envelope nests at most a couple of levels, and an
+  // adversarial or cyclic payload should not be able to spin here.
+  if (depth > 3 || body === null || typeof body !== "object") return undefined;
+  const record = body as Record<string, unknown>;
+  for (const key of ["error", "message", "msg", "detail"]) {
+    const found = extractDetail(record[key], depth + 1);
+    if (found !== undefined) return found;
+  }
+  return undefined;
+}
+
 /** Base class for non-2xx responses from the API. */
 export class TtcApiError extends TtcError {
   /** HTTP status code. */
@@ -58,6 +72,23 @@ export class TtcApiError extends TtcError {
     this.status = status;
     this.code = code;
     this.body = body;
+  }
+
+  /**
+   * The most specific human-readable message in the response, if there is one.
+   *
+   * The exchange dispatcher wraps a venue's own complaint under `error.error`,
+   * and that inner string is the part a user can act on ("API-key format
+   * invalid") — the outer one is usually a generic "Exchange request failed".
+   * Every integrator was reimplementing this dig; `tetrac-mvp` shipped it as
+   * `errorMessage()`.
+   *
+   * Falls back to `undefined` rather than to {@link Error.message} so callers can
+   * tell "the API explained itself" from "it did not", e.g.
+   * `err.detail ?? err.message`.
+   */
+  get detail(): string | undefined {
+    return extractDetail(this.body);
   }
 }
 

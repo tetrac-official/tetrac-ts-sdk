@@ -33,7 +33,10 @@ describe("request building", () => {
     await ttc.markets.hybridTickers({ exchange: "binance", minimumVolume: 1_000_000, symbol: undefined });
 
     const url = new URL(calls[0]!.url);
-    expect(url.origin + url.pathname).toBe("https://tetrac.xyz/api/v1/markets/hybrid-tickers");
+    // `www.`, deliberately: the apex 308-redirects to it, and browsers do not
+    // follow redirects on a CORS preflight, so an apex default breaks every
+    // cross-origin request. See DEFAULT_BASE_URL.
+    expect(url.origin + url.pathname).toBe("https://www.tetrac.xyz/api/v1/markets/hybrid-tickers");
     expect(url.searchParams.get("exchange")).toBe("binance");
     expect(url.searchParams.get("minimumVolume")).toBe("1000000");
     expect(url.searchParams.has("symbol")).toBe(false);
@@ -154,5 +157,76 @@ describe("client validation", () => {
     const ttc = new TtcClient({ authToken: "t", publicKey: "p", fetch: fetchImpl });
     // @ts-expect-error method and exchange are required
     await expect(ttc.exchanges.read({})).rejects.toBeInstanceOf(TtcConfigError);
+  });
+});
+
+/**
+ * The transport must invoke `fetch` as a plain function, not as a method.
+ *
+ * `this.options.fetch(...)` sets `this` to the options object. Node's undici is
+ * not brand-checked so it works there, but the browser's native `fetch` throws
+ * `TypeError: Illegal invocation` — which made the SDK unusable in a client
+ * bundle unless the integrator passed a wrapper. `tetrac-mvp` shipped
+ * `fetch: (input, init) => globalThis.fetch(input, init)` solely for this.
+ *
+ * Asserted with a brand-checked stub, because a plain function in Node cannot
+ * reproduce the failure.
+ */
+describe("fetch is called unbound (browser `Illegal invocation` regression)", () => {
+  it("does not set `this` on the fetch implementation", async () => {
+    let receiver: unknown = "never called";
+    const brandChecked: FetchLike = function (this: unknown) {
+      receiver = this;
+      if (this !== undefined) throw new TypeError("Illegal invocation");
+      return Promise.resolve(
+        new Response(JSON.stringify({ success: true, data: [] }), {
+          headers: { "content-type": "application/json" },
+        }),
+      );
+    };
+
+    const ttc = new TtcClient({ authToken: "t", publicKey: "p", fetch: brandChecked });
+    await expect(ttc.markets.openInterest()).resolves.toBeDefined();
+    expect(receiver).toBeUndefined();
+  });
+});
+
+/**
+ * `TtcApiError.detail` — the venue's own message, which is the actionable half.
+ *
+ * The exchange dispatcher nests a venue's complaint under `error.error` while the
+ * outer message stays generic, so integrators were all writing the same dig.
+ */
+describe("TtcApiError.detail", () => {
+  const errorFrom = async (body: unknown, status = 400) => {
+    const { fetchImpl } = harness(() => ({ status, body }));
+    const ttc = new TtcClient({ authToken: "t", publicKey: "p", fetch: fetchImpl });
+    return ttc.markets.openInterest().then(
+      () => undefined,
+      (e: unknown) => e as TtcApiError,
+    );
+  };
+
+  it("digs the venue message out of a nested envelope", async () => {
+    const err = await errorFrom({ error: { error: "API-key format invalid" } });
+    expect(err?.detail).toBe("API-key format invalid");
+  });
+
+  it("falls back through error → message", async () => {
+    expect((await errorFrom({ error: "flat error" }))?.detail).toBe("flat error");
+    expect((await errorFrom({ message: "only a message" }))?.detail).toBe("only a message");
+  });
+
+  it("is undefined when the API explained nothing", async () => {
+    expect((await errorFrom({ success: false }))?.detail).toBeUndefined();
+    expect((await errorFrom(undefined, 500))?.detail).toBeUndefined();
+  });
+
+  it("does not spin on a cyclic body", async () => {
+    // Not reachable through JSON.parse, but `body` is typed `unknown` and the
+    // getter is public — a caller can construct one directly.
+    const cyclic: Record<string, unknown> = {};
+    cyclic.error = cyclic;
+    expect(new TtcApiError("x", 400, undefined, cyclic).detail).toBeUndefined();
   });
 });

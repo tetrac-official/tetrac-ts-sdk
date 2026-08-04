@@ -3,8 +3,9 @@
  *
  * This entry is isomorphic: it imports no Node built-in and touches no
  * browser-only global, so it bundles for a browser or an edge runtime with no
- * aliases and no polyfills. Anything that needs `node:*` lives behind a
- * subpath — today that is `@tetrac/sdk/crypto`.
+ * aliases and no polyfills. Account crypto lives behind `@tetrac/sdk/crypto` —
+ * isomorphic as well, but kept out of the core because most consumers never
+ * need it.
  *
  * **Account auth is not in this package.** Registration and login are served by
  * `@tetrac/login-sdk`; bring the `authToken` + `publicKey` it mints and pass
@@ -15,17 +16,16 @@
 
 export { TtcClient, type TtcClientOptions } from "./client.js";
 
-// Auth
+// Auth. `X402Signer` itself is NOT here — it needs `@solana/web3.js`, so it
+// lives at `@tetrac/sdk/x402`. Pass an instance as `TtcClientOptions.x402`;
+// the core only knows the `PaymentSigner` shape.
 export {
   type Authenticator,
   type AuthContext,
+  type PaymentSigner,
   SessionAuthenticator,
   X402Authenticator,
   NoAuthenticator,
-  X402Signer,
-  type X402SignerOptions,
-  type X402PaymentReceipt,
-  type KeypairLike,
 } from "./auth/index.js";
 
 // Errors
@@ -40,6 +40,15 @@ export {
   TtcTimeoutError,
 } from "./errors.js";
 
+// Credentials — the interface plus the two isomorphic providers. Runtime-specific
+// ones live at `@tetrac/sdk/node` (env) and `@tetrac/sdk/browser` (encrypted vault).
+export {
+  type CredentialProvider,
+  MemoryCredentials,
+  staticCredentials,
+  hasCredentials,
+} from "./credentials/index.js";
+
 // Config constants
 export { DEFAULT_BASE_URL, SDK_VERSION, X402, HEADERS } from "./config.js";
 
@@ -53,9 +62,10 @@ export { IntelligenceResource } from "./resources/intelligence.js";
 export { ExchangesResource } from "./resources/exchanges.js";
 
 // Account crypto (wallet generation, key derivation, CryptoES) is NOT re-exported
-// here: it needs `node:crypto`, and pulling that into this entry is what forced
-// browser integrators to alias `crypto` in their bundler. Import it from
-// `@tetrac/sdk/crypto` on Node instead.
+// here. It used to be, and because it then imported `node:crypto`, every browser
+// integrator had to alias `crypto` in their bundler to compile. It is isomorphic
+// now, but it stays behind `@tetrac/sdk/crypto`: `deriveApiKey` is a deliberate
+// ~100k-iteration PBKDF2 that has no business in a bundle that only reads tickers.
 
 // All API types
 export * from "./types.js";

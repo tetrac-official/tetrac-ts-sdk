@@ -5,7 +5,14 @@ export default defineConfig({
   // the Node-only account crypto (`@tetrac/sdk/crypto`). Keeping them separate
   // is what keeps `node:crypto` out of the core's import graph — see
   // `src/crypto/index.ts`.
-  entry: ["src/index.ts", "src/crypto/index.ts"],
+  entry: [
+    "src/index.ts",
+    "src/crypto/index.ts",
+    "src/x402/index.ts",
+    "src/credentials/index.ts",
+    "src/node/index.ts",
+    "src/browser/index.ts",
+  ],
   // Dual output so both `import` (ESM) and `require` (CJS) consumers work.
   format: ["esm", "cjs"],
   outExtension({ format }) {

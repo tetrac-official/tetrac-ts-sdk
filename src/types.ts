@@ -325,13 +325,30 @@ export interface QuakesResponse {
  * Note: `adrena`, `bullet`, `deepcoin`, `gmtrade`, `kraken`, `papertrade`, and
  * `phoenix` are newer than the published `openapi.yaml` enum — keep both in sync.
  */
-export type ExchangeName =
+/** The venues this SDK version knows about, for editor autocomplete. */
+export type KnownExchangeName =
   | "adrena" | "aevo" | "apex" | "ascendex" | "asterdex" | "binance" | "bingx"
   | "bitget" | "bitmart" | "bitmex" | "bitrue" | "blofin" | "bulktrade" | "bullet"
-  | "bybit" | "coinbase" | "deepcoin" | "dydx" | "extended" | "flash" | "gmtrade"
-  | "grvt" | "hyperliquid" | "kraken" | "kucoin" | "lighter" | "mexc" | "okx"
-  | "orderly" | "ostium" | "pacifica" | "papertrade" | "paradex" | "phemex"
-  | "phoenix" | "propr" | "reya" | "standx" | "variational" | "vest" | "woox";
+  | "bybit" | "coinbase" | "deepcoin" | "doji" | "dydx" | "edgex" | "evedex"
+  | "extended" | "flash" | "gmtrade" | "grvt" | "hyperliquid" | "kraken"
+  | "kucoin" | "lighter" | "mexc" | "okx" | "orderly" | "ostium" | "pacifica"
+  | "papertrade" | "paradex" | "phemex" | "phoenix" | "propr" | "reya"
+  | "standx" | "variational" | "vest" | "woox" | "xbtfx";
+
+/**
+ * Target venue.
+ *
+ * Open, not a closed union: the id is only ever a string on the wire, and the
+ * live API dispatches venues faster than this package publishes. A closed union
+ * meant integrators either dropped a working venue or cast around the type —
+ * `tetrac-mvp` carried `const venue = (id: VenueId) => id as ExchangeName` for
+ * exactly that reason, which silences real typos too.
+ *
+ * `(string & {})` keeps autocomplete for {@link KnownExchangeName} while still
+ * accepting any other string, so a new venue works the day the API ships it.
+ */
+// eslint-disable-next-line @typescript-eslint/ban-types
+export type ExchangeName = KnownExchangeName | (string & {});
 
 /** Read-only methods dispatched via `POST /api/v1/exchanges`. */
 export type ExchangeReadMethod =

@@ -44,7 +44,21 @@ export interface HttpClientOptions {
 }
 
 export class HttpClient {
-  constructor(private readonly options: HttpClientOptions) {}
+  /**
+   * The fetch implementation, held as a plain function value.
+   *
+   * Deliberately NOT called as `this.options.fetch(...)`: a method call sets
+   * `this` to the receiver, so that form invokes the browser's native `fetch`
+   * with `this === options`. `fetch` is brand-checked in browsers and throws
+   * `TypeError: Illegal invocation`; Node's undici is not, so the bug is
+   * invisible on the server and fatal in the client. Integrators were working
+   * around it by passing `fetch: (i, n) => globalThis.fetch(i, n)`.
+   */
+  private readonly doFetch: FetchLike;
+
+  constructor(private readonly options: HttpClientOptions) {
+    this.doFetch = options.fetch;
+  }
 
   async request<T>(method: string, endpoint: string, opts: RequestOptions = {}): Promise<T> {
     const url = new URL(endpoint, this.options.baseUrl);
@@ -76,7 +90,7 @@ export class HttpClient {
 
     let response: Response;
     try {
-      response = await this.options.fetch(url.toString(), {
+      response = await (0, this.doFetch)(url.toString(), {
         method,
         headers,
         body: hasBody ? JSON.stringify(opts.body) : undefined,

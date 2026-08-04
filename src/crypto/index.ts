@@ -1,10 +1,5 @@
 /**
- * `@tetrac/sdk/crypto` — Tetrac account crypto primitives. **Node only.**
- *
- * Kept out of the package's main entry on purpose. These functions need
- * `node:crypto` and `@solana/web3.js`; importing them from the core would drag
- * a Node built-in into every browser bundle, which is the exact problem this
- * subpath exists to prevent. Import them explicitly when you are on Node:
+ * `@tetrac/sdk/crypto` — Tetrac account crypto primitives. **Isomorphic.**
  *
  * ```ts
  * import { cryptoEsDecrypt, deriveApiKey } from "@tetrac/sdk/crypto";
@@ -12,6 +7,15 @@
  * const apiKey = deriveApiKey(passkey, email);
  * const solanaSecret = cryptoEsDecrypt(storedBlob, apiKey);
  * ```
+ *
+ * Runs anywhere with Web Crypto (browser, Node 19+, Deno, Bun, edge). It is a
+ * subpath rather than part of the core entry because most consumers never need
+ * it, not because it needs Node — `deriveApiKey` in particular is a deliberate
+ * ~100k-iteration PBKDF2 and has no business in a bundle that only reads
+ * tickers.
+ *
+ * `deriveApiKey` is synchronous and takes a few hundred milliseconds. In a UI,
+ * run it in a worker or off the interaction path.
  *
  * Account registration and login are **not** here — they are served by
  * `@tetrac/login-sdk`. See the README's auth section.
@@ -24,6 +28,7 @@ export {
   hashPasskeyForServer,
   generateSolanaKeypair,
   generateEvmWallet,
+  evmAddressFromPrivateKey,
   cryptoEsEncrypt,
   cryptoEsDecrypt,
   randomPasskey,
