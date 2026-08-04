@@ -164,11 +164,30 @@ export interface ListingsResponse {
   cached?: boolean;
 }
 
-/** A single cross-exchange volume entry. */
+/**
+ * One venue's row in the cross-exchange volume snapshot.
+ *
+ * Note `totalVolume24h`, not `volume24h` — the latter is the per-symbol field
+ * inside `markets`, and reading it here silently yields `undefined`.
+ */
 export interface VolumeSnapshotEntry {
+  /** Adapter id, lowercase — `binance`, `hyperliquid`. Matches the `exchange` filter. */
   exchange?: string;
-  volume24h?: number;
-  pairCount?: number;
+  /** Display name, e.g. `Hyperliquid`. */
+  displayName?: string;
+  /** Chain or venue class the adapter reports. */
+  chain?: string;
+  /** 24h notional across the venue's markets, in USD. */
+  totalVolume24h?: number;
+  /** Open interest in USD; 0 for spot-only venues. */
+  totalOpenInterest?: number;
+  /** Total value locked — DEXes only. */
+  tvl?: number;
+  /** Per-symbol rows: `{ symbol, price, volume24h, openInterest?, fundingRate? }`. */
+  markets?: Json;
+  /** `error` means this one adapter failed; the other rows are still good. */
+  status?: "success" | "error" | "loading";
+  timestamp?: number;
   [key: string]: Json | undefined;
 }
 
@@ -180,12 +199,13 @@ export interface VolumeSnapshotResponse {
   timestamp?: number;
 }
 
-/** A single day of DEX swap volume. */
+/** A single day of DEX swap volume. One entry per UTC day, 30 days retained. */
 export interface SwapVolumeEntry {
+  /** `YYYY-MM-DD`, UTC. */
   date?: string;
-  totalVolume?: number;
+  /** That day's peak aggregate 24h volume, in USD. */
   volume?: number;
-  perChainVolumes?: Record<string, number>;
+  /** When the entry was last written. */
   timestamp?: number;
   [key: string]: Json | undefined;
 }

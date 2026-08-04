@@ -1,4 +1,4 @@
-/** Technical Analysis — the Tetracmulti-timeframe Gann-fan scanner. */
+/** Technical Analysis — the Tetracmulti-timeframe Quadrant scanner. */
 
 import { TtcConfigError } from "../errors.js";
 import type { HttpClient } from "../http.js";
@@ -8,7 +8,7 @@ export class ScannerResource {
   constructor(private readonly http: HttpClient) {}
 
   /**
-   * Run a multi-timeframe Gann-fan scan for one symbol and return a trade
+   * Run a multi-timeframe Quadrant scan for one symbol and return a trade
    * signal (direction, entry, stop, up to three take-profits).
    * `GET /api/v1/markets/ttc-scanner`
    */

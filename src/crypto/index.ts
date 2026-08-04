@@ -18,7 +18,7 @@
  * run it in a worker or off the interaction path.
  *
  * Account registration and login are **not** here — they are served by
- * `@tetrac/login-sdk`. See the README's auth section.
+ * `@tetrac/login-sdk`. See `docs/authentication.md`.
  *
  * @packageDocumentation
  */

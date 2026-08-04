@@ -2,7 +2,7 @@
  * Recover a wallet secret from a stored blob, then trade with the account.
  *
  * Replaces the old `register-login.ts`: this SDK no longer registers or logs in
- * (see README → "Getting an account"). `@tetrac/login-sdk` mints the session;
+ * (see docs/authentication.md). `@tetrac/login-sdk` mints the session;
  * these primitives decrypt the wallet blobs that account already holds.
  *
  * Both entries are isomorphic — this example is written for Node only because

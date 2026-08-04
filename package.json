@@ -1,6 +1,6 @@
 {
   "name": "@tetrac/sdk",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "TypeScript SDK for the TetracTrading API (tetrac.xyz) — multi-exchange market data, the Tetractechnical scanner, market intelligence, and trade execution, with built-in Solana x402 micropayment auth.",
   "keywords": [
     "ttc",

@@ -1,5 +1,5 @@
 /**
- * Turn a Tetracscanner signal into a ready-to-place order on a venue.
+ * Turn a Tetrac scanner signal into a ready-to-place order on a venue.
  *
  * Demonstrates chaining: scan → read signal → size against the real balance →
  * (optionally) execute. The execute() call is commented out because it places a
