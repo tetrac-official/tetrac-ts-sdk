@@ -1,8 +1,8 @@
 /**
  * x402 micropayment signer.
  *
- * Each paid TTC endpoint costs $0.05 USDC on Solana mainnet. To authorize a
- * single request the client sends an on-chain USDC transfer to the TTC treasury
+ * Each paid Tetracendpoint costs $0.05 USDC on Solana mainnet. To authorize a
+ * single request the client sends an on-chain USDC transfer to the Tetractreasury
  * and then presents proof of it in the `x-x402-payment` header, formatted as:
  *
  *   x402:<base64( JSON{ signature, payer, amount, timestamp } )>
@@ -61,7 +61,7 @@ export interface X402SignerOptions {
   rpcUrl?: string;
   /** Pre-built connection (takes precedence over `rpcUrl`). */
   connection?: Connection;
-  /** Treasury address. Defaults to the published TTC treasury. */
+  /** Treasury address. Defaults to the published Tetractreasury. */
   payTo?: string;
   /** Payment asset mint. Defaults to USDC. */
   asset?: string;

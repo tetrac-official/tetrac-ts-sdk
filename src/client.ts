@@ -1,7 +1,7 @@
 /**
- * {@link TtcClient} — the entry point to the TTC Trading API.
+ * {@link TtcClient} — the entry point to the TetracTrading API.
  *
- * @example Session auth (registered TTC users)
+ * @example Session auth (registered Tetracusers)
  * ```ts
  * const ttc = new TtcClient({ authToken: "…", publicKey: "…" });
  * const news = await ttc.intelligence.news();
@@ -38,12 +38,12 @@ export interface TtcClientOptions {
   /**
    * API origin. When omitted, falls back to the `TTC_BASE_URL` environment
    * variable (e.g. `http://localhost:3000` for local dev), then to the
-   * production default `https://ttc.box`.
+   * production default `https://tetrac.xyz`.
    */
   baseUrl?: string;
 
   // ── Session auth (use both together) ──
-  /** TTC session token (`ttc-auth-token`). Requires `publicKey` too. */
+  /** Tetracsession token (`ttc-auth-token`). Requires `publicKey` too. */
   authToken?: string;
   /** Solana public key tied to the session (`ttc-public-key`). */
   publicKey?: string;
@@ -85,11 +85,11 @@ function resolveAuthenticator(options: TtcClientOptions): Authenticator {
 }
 
 export class TtcClient {
-  /** Register / log in to a TTC account (public `/api/auth/*`). */
+  /** Register / log in to a Tetracaccount (public `/api/auth/*`). */
   readonly auth: AuthResource;
   /** Real-time tickers, funding, open interest, listings, volume. */
   readonly markets: MarketsResource;
-  /** TTC multi-timeframe technical scanner. */
+  /** Tetracmulti-timeframe technical scanner. */
   readonly scanner: ScannerResource;
   /** News, AI insights, economic calendar, market quakes. */
   readonly intelligence: IntelligenceResource;

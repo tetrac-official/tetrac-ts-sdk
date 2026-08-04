@@ -1,7 +1,7 @@
 /**
  * x402 micropayment example.
  *
- * Each paid call sends $0.05 USDC on Solana mainnet to the TTC treasury, then
+ * Each paid call sends $0.05 USDC on Solana mainnet to the Tetractreasury, then
  * makes the request. The wallet must hold USDC plus a little SOL for fees.
  *
  * Run: SOLANA_SECRET_KEY=… SOLANA_RPC=https://… npx tsx examples/x402-payment.ts

@@ -1,5 +1,5 @@
 /**
- * @tetrac/sdk — TypeScript client for the TTC Trading API (https://ttc.box).
+ * @tetrac/sdk — TypeScript client for the TetracTrading API (https://tetrac.xyz).
  *
  * @packageDocumentation
  */

@@ -1,6 +1,6 @@
 /**
  * Account crypto — wallet generation, key derivation, and CryptoES-compatible
- * encryption used to register a TTC account from a CLI / server.
+ * encryption used to register a Tetracaccount from a CLI / server.
  *
  * This is a faithful port of the Tetrac rust CLI's `crypto.rs`, which in turn
  * matches the Tetrac web client. The schemes MUST stay byte-compatible or

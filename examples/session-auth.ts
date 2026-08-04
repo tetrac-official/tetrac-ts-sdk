@@ -1,5 +1,5 @@
 /**
- * Session auth example (registered TTC users).
+ * Session auth example (registered Tetracusers).
  *
  * Run: TTC_TOKEN=… TTC_PUBKEY=… npx tsx examples/session-auth.ts
  */

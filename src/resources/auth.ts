@@ -1,5 +1,5 @@
 /**
- * Authentication — register a new TTC account or log in to an existing one.
+ * Authentication — register a new Tetracaccount or log in to an existing one.
  *
  * These hit the public `/api/auth/*` endpoints (no session/x402 auth needed),
  * so they work on a client constructed with no credentials:

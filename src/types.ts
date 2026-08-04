@@ -1,6 +1,6 @@
 /**
- * Type definitions for the TTC Trading API, derived from the OpenAPI spec
- * (https://ttc.box/api, openapi.yaml v1.0.0).
+ * Type definitions for the TetracTrading API, derived from the OpenAPI spec
+ * (https://tetrac.xyz/api, openapi.yaml v1.0.0).
  *
  * Where the spec leaves a payload loosely typed (`type: object` with no
  * properties), the SDK mirrors that as a permissive shape rather than
@@ -81,7 +81,7 @@ export interface CalendarEvent {
   [key: string]: Json | undefined;
 }
 
-/** Trade signal produced by the TTC scanner. */
+/** Trade signal produced by the Tetracscanner. */
 export interface ScannerSignal {
   direction: "LONG" | "SHORT" | "NEUTRAL";
   strength?: number;

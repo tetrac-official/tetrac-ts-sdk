@@ -97,7 +97,7 @@ export function createApiError(status: number, body: unknown): TtcApiError {
   const message =
     (typeof record?.error === "string" && record.error) ||
     (typeof record?.message === "string" && record.message) ||
-    `TTC API request failed with status ${status}`;
+    `TetracAPI request failed with status ${status}`;
   const code = typeof record?.code === "number" ? record.code : undefined;
 
   switch (status) {

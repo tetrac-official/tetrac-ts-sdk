@@ -117,7 +117,7 @@ describe("ttc.auth.register (mock server)", () => {
     const res = await ttc.auth.register({ email: "me@example.com", passkey: "a".repeat(64) });
 
     // Request shape the server expects
-    expect(captured.url).toBe("https://ttc.box/api/auth/register");
+    expect(captured.url).toBe("https://tetrac.xyz/api/auth/register");
     expect(captured.body.email).toBe("me@example.com");
     expect(captured.body.pubKey).toBe(res.publicKey);
     expect(captured.body.hashedPasskey).toBe(hashPasskeyForServer("a".repeat(64)));

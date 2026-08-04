@@ -1,5 +1,5 @@
 /**
- * Turn a TTC scanner signal into a ready-to-place order on a venue.
+ * Turn a Tetracscanner signal into a ready-to-place order on a venue.
  *
  * Demonstrates chaining: scan → read signal → (optionally) execute. The
  * execute() call is commented out because it places a REAL order.

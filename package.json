@@ -1,10 +1,10 @@
 {
   "name": "@tetrac/sdk",
-  "version": "0.1.0",
-  "description": "TypeScript SDK for the TTC Trading API (ttc.box) — multi-exchange market data, the TTC technical scanner, market intelligence, and trade execution, with built-in Solana x402 micropayment auth.",
+  "version": "0.1.1",
+  "description": "TypeScript SDK for the TetracTrading API (tetrac.xyz) — multi-exchange market data, the Tetractechnical scanner, market intelligence, and trade execution, with built-in Solana x402 micropayment auth.",
   "keywords": [
     "ttc",
-    "ttc.box",
+    "tetrac.xyz",
     "trading",
     "crypto",
     "solana",
@@ -17,11 +17,11 @@
     "typescript"
   ],
   "license": "MIT",
-  "author": "TTC <security@ttc.box>",
+  "author": "Tetrac<security@tetrac.xyz>",
   "homepage": "https://github.com/tetrac-official/tetrac-ts-sdk#readme",
   "bugs": {
     "url": "https://github.com/tetrac-official/tetrac-ts-sdk/issues",
-    "email": "security@ttc.box"
+    "email": "security@tetrac.xyz"
   },
   "repository": {
     "type": "git",

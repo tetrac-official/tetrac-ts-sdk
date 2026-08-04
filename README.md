@@ -1,7 +1,7 @@
 # @tetrac/sdk
 
-TypeScript SDK for the **TTC Trading API** (`https://ttc.box`) — multi-exchange
-market data, the TTC technical scanner, market intelligence, and trade
+TypeScript SDK for the **TetracTrading API** (`https://tetrac.xyz`) — multi-exchange
+market data, the Tetractechnical scanner, market intelligence, and trade
 execution across 30+ CEXs and DEXs, with built-in **Solana x402 micropayment**
 auth.
 
@@ -31,7 +31,7 @@ variables:
 
 | Variable | Used by | Description |
 | --- | --- | --- |
-| `TTC_TOKEN` | session auth | TTC session token (`ttc-auth-token`, 24h expiry) |
+| `TTC_TOKEN` | session auth | Tetracsession token (`ttc-auth-token`, 24h expiry) |
 | `TTC_PUBKEY` | session auth | Solana public key tied to the session |
 | `SOLANA_SECRET_KEY` | x402 auth | Funding wallet secret key (base58 or `number[]`) — **keep secret** |
 | `SOLANA_RPC` | x402 auth | Solana mainnet RPC endpoint |
@@ -79,7 +79,7 @@ const { authToken } = await ttc.auth.login({ email: "me@example.com", passkey: a
 > `auth:<publicKey>`). Use the most recently returned `authToken`; don't call
 > `login` and then keep using the older `register` token.
 
-### Session auth (registered TTC users)
+### Session auth (registered Tetracusers)
 
 Pass your session token and the Solana public key tied to it. Sent as the
 `ttc-auth-token` and `ttc-public-key` headers.
@@ -99,7 +99,7 @@ console.log(news.items[0]?.title);
 ### x402 micropayment auth (pay-per-call)
 
 No account needed. Each paid endpoint costs **$0.05 USDC on Solana mainnet**.
-The SDK sends the on-chain payment to the TTC treasury and attaches the proof in
+The SDK sends the on-chain payment to the Tetractreasury and attaches the proof in
 the `x-x402-payment` header automatically — you just provide a funded keypair
 and an RPC endpoint.
 
@@ -225,14 +225,14 @@ try {
 
 ```ts
 new TtcClient({
-  baseUrl?: string;            // default "https://ttc.box"
+  baseUrl?: string;            // default "https://tetrac.xyz"
   authToken?: string;          // session auth (with publicKey)
   publicKey?: string;
   x402?: {                     // x402 auth
     keypair: Keypair | Uint8Array | number[] | string;
     rpcUrl?: string;           // required unless `connection` is given
     connection?: Connection;   // pre-built @solana/web3.js connection
-    payTo?: string;            // defaults to the TTC treasury
+    payTo?: string;            // defaults to the Tetractreasury
     asset?: string;            // defaults to USDC mint
     amount?: string;           // defaults to "50000" (microUSDC = $0.05)
     decimals?: number;         // defaults to 6
@@ -258,6 +258,6 @@ npm run build       # tsup → dist/ (esm + cjs + d.ts)
 
 ## License
 
-MIT — see [LICENSE](./LICENSE). Built against the TTC Trading API
-([OpenAPI spec](https://ttc.box/api), x402 details at
-[`/.well-known/x402.json`](https://ttc.box/.well-known/x402.json)).
+MIT — see [LICENSE](./LICENSE). Built against the TetracTrading API
+([OpenAPI spec](https://tetrac.xyz/api), x402 details at
+[`/.well-known/x402.json`](https://tetrac.xyz/.well-known/x402.json)).

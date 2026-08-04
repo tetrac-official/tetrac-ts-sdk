@@ -1,4 +1,4 @@
-/** Technical Analysis — the TTC multi-timeframe Gann-fan scanner. */
+/** Technical Analysis — the Tetracmulti-timeframe Gann-fan scanner. */
 
 import { TtcConfigError } from "../errors.js";
 import type { HttpClient } from "../http.js";

@@ -33,7 +33,7 @@ describe("request building", () => {
     await ttc.markets.hybridTickers({ exchange: "binance", minimumVolume: 1_000_000, symbol: undefined });
 
     const url = new URL(calls[0]!.url);
-    expect(url.origin + url.pathname).toBe("https://ttc.box/api/v1/markets/hybrid-tickers");
+    expect(url.origin + url.pathname).toBe("https://tetrac.xyz/api/v1/markets/hybrid-tickers");
     expect(url.searchParams.get("exchange")).toBe("binance");
     expect(url.searchParams.get("minimumVolume")).toBe("1000000");
     expect(url.searchParams.has("symbol")).toBe(false);

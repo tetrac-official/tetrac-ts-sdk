@@ -1,5 +1,5 @@
 /**
- * Register a new TTC account (generates + encrypts wallets client-side), then
+ * Register a new Tetracaccount (generates + encrypts wallets client-side), then
  * use the returned session token, and later log back in with email + passkey.
  *
  * NODE ONLY — register uses node:crypto to build the wallet blob.
