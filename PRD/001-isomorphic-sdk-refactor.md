@@ -316,7 +316,7 @@ rather than omitted.
 | ID | Decision | Recommendation |
 |---|---|---|
 | **D1** | Solana deps: hard dep → optional peer under `/x402` | **Optional peer.** Core must be Solana-free; it is the single largest bundle and vulnerability source. |
-| **D2** | Stay on `@solana/web3.js` v1 or move to `@solana/kit` v7 | **Move to `@solana/kit`.** v1 has 3 high / 5 moderate advisories with no fix available. Scope: `src/auth/x402.ts` only (~220 lines). |
+| **D2** | Stay on `@solana/web3.js` v1 or move to `@solana/kit` v7 | **RESOLVED — defer.** See §5.1; the original recommendation was to move, and investigation reversed it. |
 | **D3** | Keep dual ESM+CJS, or go ESM-only | **Keep dual** for 0.2.0. Already correct across all four `attw` modes; revisit at 1.0. |
 | **D4** | `AuthResource` — fix, or delete and defer to `@tetrac/login-sdk` | ✅ **DECIDED & APPLIED 2026-08-04 — deleted from the core; nothing re-exposed.** See §5.1. |
 | **D5** | PBKDF2-SHA1/100k vs login-sdk's 600k | **Do not change unilaterally.** Derivation is a wire contract; a change orphans existing wallets. If `AuthResource` is deleted (D4) this resolves itself — otherwise it needs a coordinated server-side migration. |
@@ -325,6 +325,61 @@ rather than omitted.
 D4 was the highest-leverage item in this document: it deletes the dependency that
 forced every browser integrator to patch their bundler, and it removes a module
 that returned `400` in production. It has shipped — §5.1 records what landed.
+
+### 5.0 D2 as resolved — defer the `@solana/kit` migration
+
+Investigated 2026-08-04 against `@solana/kit@7.0.0` and
+`@solana-program/token@0.15.0`. **This reverses the recommendation above.**
+
+The case for moving was the advisories. That case has already been won by other
+means: `@solana/*` are optional peers (W7), so a consumer who does not use x402
+installs neither the packages nor their advisories — `npm audit --omit=dev` is
+clean and gated in CI. The remaining exposure is x402 users only, and it must be
+weighed against what the migration costs *them*:
+
+1. **It forces Node ≥ 24 on x402 users.** `@solana-program/token` ≥ 0.14 declares
+   `engines: { node: ">=24.0.0" }`. This package's floor is 20.19. Pinning 0.13
+   to avoid it means pinning `@solana/kit` to ^6.5 — migrating onto a version
+   that is already behind. Cutting Node 20 and 22 users off from x402 is a
+   larger compatibility break than the advisories justify.
+2. **It requires a WebSocket endpoint that users do not supply today.** Every
+   confirmation strategy kit ships — `sendAndConfirmTransactionFactory`,
+   `confirmation-strategy-recent-signature`, `confirmation-strategy-blockheight`
+   — takes `rpcSubscriptions`, not just `rpc`. The only HTTP-only export is
+   `sendTransactionWithoutConfirmingFactory`, which sends without confirming.
+   So the options are: add a required `rpcSubscriptionsUrl` to the public API,
+   guess `wss://` from the `https://` URL (wrong for some providers), or
+   hand-write a polling confirm loop. All three put new, untested code in the
+   money path, and the failure mode is *payment sent, confirmation failed* —
+   money gone, error thrown.
+3. **It cannot be verified end-to-end here.** There is no devnet fixture in this
+   repo. Rewriting money-moving code against stubs only is the wrong risk
+   profile.
+
+Against that: v1 is unmaintained, and its ESM build is genuinely broken (a
+`jayson` directory import makes `import "@solana/web3.js"` fail outright under
+Node ESM — hit while writing the equivalence probes for W2). That is real, but it
+is survivable: tsup bundles the CJS build, and the SDK's own tests exercise it.
+
+**Revisit when any of these becomes true**, in priority order:
+
+- a devnet integration test exists, so the rewrite can be proven rather than
+  reasoned about (worth doing regardless — see below);
+- `@solana-program/token` drops its Node ≥ 24 floor, or the SDK raises its own;
+- kit ships an HTTP-only confirmation strategy;
+- an advisory lands that is exploitable through the x402 path specifically,
+  rather than through `jayson`'s server code which this SDK never runs.
+
+**Done in the meantime.** The investigation surfaced something worse than the
+dependency question: `X402Signer.pay()` had **no test coverage at all** — every
+x402 test either constructed the signer or stubbed `pay()` wholesale, so the
+transfer instruction was never asserted. `test/x402-pay.test.ts` now decodes the
+instruction that would have been broadcast and pins the things that silently cost
+money: that the destination is the treasury's **associated token account** and
+not its wallet address; that the amount is exactly 50 000 microUSDC; that
+decimals are 6; that the payer signs as authority; that `onPayment` never fires
+on a failed transfer; and that each `createHeader()` mints a fresh payment. That
+coverage is a prerequisite for any future rewrite, and was missing either way.
 
 ### 5.1 D4 as applied
 
@@ -503,10 +558,10 @@ pulls **5 packages** (was ~65), installs **zero** `@solana/*`, and reports **0
 vulnerabilities**; `npm audit --omit=dev` is clean. Importing `./x402` without
 the peers fails with a plain `ERR_MODULE_NOT_FOUND` rather than a cryptic crash.
 
-**Still open**: the v1 → `@solana/kit` rewrite (D2). No longer urgent — the
-advisories no longer reach consumers — but v1 remains unmaintained, and its ESM
-build is already broken enough that it cannot be imported directly under Node
-ESM (`jayson` directory import).
+**D2 resolved — defer the `@solana/kit` rewrite.** See §5.0: it would force
+Node ≥ 24 on x402 users and require a WebSocket endpoint they do not supply
+today, for a security benefit already delivered by making the peers optional.
+`X402Signer.pay()` gained the test coverage it never had instead.
 
 ### W8 — CI guardrails 🟡 *partially done*
 Done, as executable tests rather than lint config — `test/import-boundary.test.ts`
@@ -519,14 +574,36 @@ walks the static import graph per entry and asserts:
 Each assertion is paired with a positive control so a silently-matching-nothing
 walker cannot make the suite vacuously pass.
 
-**Still open**: wiring `attw --pack`, `publint`, a bundle-size budget, the Node
-20.19/22/24 matrix, and `npm audit --omit=dev --audit-level=high` into CI. All
-four commands pass locally today; none of them gate a push yet.
+Now wired into `.github/workflows/ci.yml` and reproducible locally as
+`npm run check` (also `prepublishOnly`, so a publish cannot skip it):
 
-### W9 — Docs, examples, release
-Rewrite `README.md` around the two runtimes; add `examples/browser-nextjs/` and
-`examples/local-agent/`; regenerate `.env.sample` as Node-only; `CHANGELOG.md`;
-`0.1.x → 0.2.0` migration guide; `npm publish --provenance`.
+| Gate | Catches |
+|---|---|
+| `typecheck` — `src` **and** `examples` | An example referencing a removed API. Examples had their own excluded tsconfig, which is why `x402-payment.ts` compiled against an option that no longer existed. |
+| `test` — node + jsdom | Behaviour, plus the import-boundary guardrail. |
+| `check:size` | A subtree dragged back into an entry. Budgets ≈ 40% headroom; core is at 65%. |
+| `check:types` (`attw`) | ESM/CJS "masquerading" across 4 modes × 6 subpaths. |
+| `check:pack` (`publint`) | `exports` map, file list, extensions. |
+| `check:audit` (`--omit=dev`) | An advisory reaching consumers. `--omit=dev` is the point: `@solana/*` are optional peers, dev-installed so the x402 tests run. |
+| Tarball clean-install | The published `exports` map, for real — asserts no `@solana/*` lands in a plain consumer's tree, and re-checks the `deriveApiKey` vector from the installed package. |
+
+Node matrix is 20.19 (the declared floor) / 22 / 24. A floor that is never
+exercised is a floor that is wrong.
+
+### W9 — Docs, examples, release 🟡 *docs done; publish pending*
+Done: `README.md` rewritten around the two runtimes (module map, credentials,
+browser threat model, typed reads, 0.1.x migration table); `CHANGELOG.md`;
+`.env.sample` reframed as **Node-only** with an explicit warning that copying the
+model into a browser publishes the user's keys; `SDK_VERSION` generated from
+`package.json` by `scripts/sync-version.mjs`, with a test asserting they agree.
+
+Examples: `x402-payment.ts` fixed (3 type errors), `scanner-signal.ts` rewritten
+around `EnvCredentials` + typed reads, and the two that mattered added —
+`local-agent.ts` and `browser-vault.ts`, deliberately the same program with one
+line different. All typechecked in CI via `examples/tsconfig.json`.
+
+**Still open**: `npm publish --provenance`, gated on "all fixes land" per the
+project decision — D2 and the `tetrac-mvp` W-D adoption are the remaining ones.
 
 ---
 
@@ -605,9 +682,9 @@ rather than claiming the vault is "secure storage".
 |---|---|---|
 | M0 — build unblocked | W1 | `0.1.1` ✅ |
 | M1 — isomorphic core | W2, W3, W5 | `0.2.0-alpha` ✅ |
-| M2 — credentials | W4 ✅, W6 ⬜ | `0.2.0-beta` |
-| M3 — dependency diet | W7 ✅ (kit rewrite deferred), W8 🟡 | `0.2.0-rc` |
-| M4 — publish | W9 + `tetrac-mvp` migration proven | `0.2.0` |
+| M2 — credentials | W4 ✅, W6 ✅ | `0.2.0-beta` ✅ |
+| M3 — dependency diet | W7 ✅ (kit rewrite deferred), W8 ✅ | `0.2.0-rc` ✅ |
+| M4 — publish | W9 🟡 — docs done, publish held until all fixes land | `0.2.0` |
 
 Measured after M1 + M2:
 

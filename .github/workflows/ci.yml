@@ -1,0 +1,106 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # Correctness across the supported Node range. 20.19 is the floor (declared in
+  # `engines`, and what `@noble/hashes` v2 requires); 24 is current. A matrix
+  # rather than a single version because the SDK's promise is "runs anywhere" —
+  # `crypto.getRandomValues`, `require(esm)`, and subpath export resolution all
+  # differ across these, and a floor that is never exercised is a floor that is
+  # wrong.
+  test:
+    name: test (node ${{ matrix.node }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        node: ["20.19", "22", "24"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+          cache: npm
+      - run: npm ci
+      # Typechecks `src` AND `examples` — the examples have their own tsconfig
+      # because the root one excludes them, which is how a breaking change once
+      # shipped with an example still referencing the old API.
+      - run: npm run typecheck
+      # Includes the jsdom project (EncryptedVault) and the import-boundary
+      # guardrail that keeps `node:*` and `@solana/*` out of the core entry.
+      - run: npm test
+      - run: npm run build
+
+  # Packaging correctness. Single Node version: these check what is published,
+  # not how it runs.
+  package:
+    name: package
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+
+      # ESM/CJS type resolution across node10 / node16-cjs / node16-esm /
+      # bundler, for every subpath. Catches the "Masquerading as CJS/ESM" class
+      # of bug, which is invisible until a consumer hits it.
+      - name: Types resolve correctly (attw)
+        run: npm run check:types
+
+      # exports map, file list, extensions.
+      - name: Package layout (publint)
+        run: npm run check:pack
+
+      # The core's small size is the product, not a vanity metric — this fails
+      # if something drags a subtree back into an entry.
+      - name: Bundle-size budget
+        run: npm run check:size
+
+      # Proves a real consumer install pulls no Solana and no advisories. `--omit=dev`
+      # is the point: @solana/* are optional peers, dev-installed here so the x402
+      # tests can run, and their advisories must not reach anyone who does not opt in.
+      - name: Audit production tree
+        run: npm run check:audit
+
+      # What a consumer actually gets, installed from the tarball rather than
+      # from the working tree — the only check that exercises the published
+      # `exports` map for real.
+      - name: Clean-install the tarball
+        run: |
+          set -euo pipefail
+          npm pack --pack-destination /tmp
+          mkdir -p /tmp/consumer && cd /tmp/consumer
+          npm init -y > /dev/null
+          npm install /tmp/tetrac-sdk-*.tgz
+          if [ -d node_modules/@solana ]; then
+            echo "::error::@solana/* was installed for a plain consumer; it must stay an optional peer"
+            exit 1
+          fi
+          node --input-type=module -e '
+            import { TtcClient, SDK_VERSION, toPositions } from "@tetrac/sdk";
+            import { EnvCredentials } from "@tetrac/sdk/node";
+            import { deriveApiKey } from "@tetrac/sdk/crypto";
+            if (!SDK_VERSION) throw new Error("SDK_VERSION missing");
+            if (typeof new TtcClient({ authToken: "t", publicKey: "p" }).exchanges.getPositions !== "function")
+              throw new Error("typed reads missing");
+            if (toPositions([{ symbol: "BTC", size: -1 }])[0].direction !== "short")
+              throw new Error("normalizer regressed");
+            if (deriveApiKey("hunter2", "alice@example.com") !==
+                "fb8e7067bcd11da66562d80bd6a826ea02c61e404f083d674e504ea67d3fa768")
+              throw new Error("key derivation is not byte-compatible");
+            new EnvCredentials({});
+            console.log("consumer smoke ok:", SDK_VERSION);
+          '

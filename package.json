@@ -131,10 +131,15 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "clean": "rm -rf dist",
-    "prepublishOnly": "npm run clean && npm run typecheck && npm run test && npm run build",
+    "prepublishOnly": "npm run clean && npm run check",
     "sync:version": "node scripts/sync-version.mjs",
     "prebuild": "node scripts/sync-version.mjs",
-    "typecheck:examples": "tsc -p examples/tsconfig.json"
+    "typecheck:examples": "tsc -p examples/tsconfig.json",
+    "check:size": "node scripts/check-size.mjs",
+    "check:types": "attw --pack .",
+    "check:pack": "publint",
+    "check:audit": "npm audit --omit=dev --audit-level=high",
+    "check": "npm run typecheck && npm test && npm run build && npm run check:size && npm run check:types && npm run check:pack && npm run check:audit"
   },
   "dependencies": {
     "@noble/ciphers": "2.2.0",
@@ -155,11 +160,13 @@
     }
   },
   "devDependencies": {
+    "@arethetypeswrong/cli": "0.18.5",
     "@solana/spl-token": "0.4.15",
     "@solana/web3.js": "1.98.4",
     "@types/node": "26.1.2",
     "fake-indexeddb": "6.2.5",
     "jsdom": "30.0.1",
+    "publint": "0.3.23",
     "tsup": "8.5.1",
     "typescript": "7.0.2",
     "vitest": "4.1.10"
