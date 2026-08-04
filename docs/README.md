@@ -1,4 +1,15 @@
-# `@tetrac/sdk` documentation
+<div align="center">
+
+# 📚 `@tetrac/sdk` documentation
+
+[← Back to the README](../README.md) ·
+[npm](https://www.npmjs.com/package/@tetrac/sdk) ·
+[Examples](../examples/) ·
+[Changelog](../CHANGELOG.md)
+
+</div>
+
+---
 
 The [top-level README](../README.md) is the integration guide — install,
 authenticate, make a call. These pages are the detail behind it.

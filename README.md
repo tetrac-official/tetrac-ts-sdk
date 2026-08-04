@@ -1,22 +1,37 @@
-# @tetrac/sdk
+<div align="center">
 
-TypeScript SDK for the **TetracTrading API** (`https://tetrac.xyz`) — multi-exchange
-market data, the Tetractechnical scanner, market intelligence, and trade
-execution across 30+ CEXs and DEXs.
+# 📈 @tetrac/sdk
 
-Built to run the same way in a **browser** and in a **local trading agent**.
+**Multi-exchange trading & market-data SDK** for Node, browsers, and edge runtimes —
+**30+ CEXs and DEXs** behind one typed interface, a **multi-timeframe technical
+scanner**, market intelligence, and **pluggable credential storage** so the same
+trading code runs in a browser and in a local agent.
 
-- ✅ **Isomorphic core** — no Node built-ins, no Solana, no globals. Bundles for a
-  browser, edge runtime, Node, Deno, or Bun with **zero bundler configuration**.
-- ✅ **5 KB gzipped** core; **5 packages** installed; **0 audit findings**.
-- ✅ **Pluggable credentials** — `.env` on a server, encrypted-on-device in a
-  browser, or memory-only. Same trading code, one line different.
-- ✅ Fully typed, tree-shakeable, correct ESM + CommonJS types in all four
-  resolution modes.
-- ✅ Optional pay-per-call **Solana x402** micropayments, behind a subpath so you
-  only pay the bundle cost if you use it.
+[![npm version](https://img.shields.io/npm/v/@tetrac/sdk?logo=npm&color=cb3837)](https://www.npmjs.com/package/@tetrac/sdk)
+[![types](https://img.shields.io/npm/types/@tetrac/sdk?logo=typescript&logoColor=white)](https://www.npmjs.com/package/@tetrac/sdk)
+[![license](https://img.shields.io/npm/l/@tetrac/sdk?color=3da638)](#-license)
+[![node](https://img.shields.io/node/v/@tetrac/sdk?logo=node.js&logoColor=white)](https://nodejs.org)
+[![CI](https://github.com/tetrac-official/tetrac-ts-sdk/actions/workflows/ci.yml/badge.svg)](https://github.com/tetrac-official/tetrac-ts-sdk/actions/workflows/ci.yml)
 
-## Install
+[**npm**](https://www.npmjs.com/package/@tetrac/sdk) ·
+[Documentation](./docs/README.md) ·
+[API reference](./docs/api-reference.md) ·
+[Examples](./examples/) ·
+[Changelog](./CHANGELOG.md)
+
+</div>
+
+---
+
+| | |
+| --- | --- |
+| 🌐 **Isomorphic core** | No Node built-ins, no Solana, no runtime globals. Bundles for a browser, edge runtime, Node, Deno, or Bun with **zero bundler configuration** — enforced by a test, not by discipline. |
+| 🪶 **5 KB gzipped** | Core entry. **5 packages** installed, **0 audit findings**; everything runtime-specific is an opt-in subpath. |
+| 🔑 **Pluggable credentials** | `.env` on a server, AES-GCM encrypted-on-device in a browser, or memory-only. Same trading code, one line different. |
+| 🧮 **Typed end to end** | Tree-shakeable, with correct ESM + CommonJS types in all four resolution modes — verified against the published tarball in CI. |
+| 🪙 **Optional x402 payments** | Pay-per-call auth over Solana, behind a subpath, so you only carry the bundle cost if you use it. |
+
+## 📦 Install
 
 ```bash
 npm install @tetrac/sdk
@@ -30,7 +45,7 @@ Nothing else is pulled in. For x402 micropayment auth, add its optional peers:
 npm install @solana/web3.js @solana/spl-token
 ```
 
-## Quick start
+## 🚀 Quick start
 
 ### 1. Authenticate
 
@@ -59,9 +74,9 @@ const ttc = new TtcClient({
 });
 ```
 
-> ⚠️ Every paid call is a real on-chain transaction — the server enforces replay
-> protection, so each request pays again. If both modes are configured, session
-> auth wins.
+> ⚠️ **Every paid call is a real on-chain transaction.** The server enforces
+> replay protection, so each request pays again. If both modes are configured,
+> session auth wins.
 
 Details, including how to pay through something other than a Solana keypair:
 [docs/authentication.md](./docs/authentication.md).
@@ -109,11 +124,12 @@ await ttc.exchanges.execute({
 });
 ```
 
-If you are putting `EncryptedVault` in front of end users, read
-[what it does and does not protect against](./docs/credentials.md#browser-key-storage--read-this-before-shipping)
-before you ship.
+> 🔐 **Browser storage has limits.** If you are putting `EncryptedVault` in
+> front of end users, read
+> [what it does and does not protect against](./docs/credentials.md#browser-key-storage--read-this-before-shipping)
+> before you ship. It defends against storage theft, not against XSS.
 
-### Handling failures
+### 4. Handle failures
 
 Every error extends `TtcError`; API responses map to subclasses you can branch
 on. For anything shown to a user, prefer `detail` — it carries the venue's own
@@ -132,7 +148,7 @@ try {
 
 The full hierarchy is in [docs/errors.md](./docs/errors.md).
 
-## Examples
+## 🧪 Examples
 
 Runnable, and typechecked in CI against `src/`, so a breaking change fails in the
 commit that introduces it rather than after publish.
@@ -155,7 +171,7 @@ one line different. That is the whole thesis of 0.2.
 npx tsx examples/local-agent.ts
 ```
 
-## Documentation
+## 📚 Documentation
 
 | Page | Covers |
 | --- | --- |
@@ -169,13 +185,20 @@ npx tsx examples/local-agent.ts
 | [migration-0.1-to-0.2.md](./docs/migration-0.1-to-0.2.md) | Upgrading from 0.1.x |
 | [development.md](./docs/development.md) | Building, testing, and publishing this package |
 
-**Upgrading from 0.1.x?** `X402Signer` moved to `@tetrac/sdk/x402` and is now
-constructed by you, `ttc.auth` was removed in favour of `@tetrac/login-sdk`, and
-the browser workarounds for `fetch` and `crypto` can be deleted. Full table:
+## 🔄 Upgrading from 0.1.x
+
+`X402Signer` moved to `@tetrac/sdk/x402` and is now constructed by you, `ttc.auth`
+was removed in favour of [`@tetrac/login-sdk`](https://www.npmjs.com/package/@tetrac/login-sdk),
+and the browser workarounds for `fetch` and `crypto` can be deleted. Everything
+else is source-compatible — full table in
 [docs/migration-0.1-to-0.2.md](./docs/migration-0.1-to-0.2.md).
 
-## License
+## 📄 License
 
 MIT — see [LICENSE](./LICENSE). Built against the TetracTrading API
 ([OpenAPI spec](https://tetrac.xyz/api), x402 details at
 [`/.well-known/x402.json`](https://tetrac.xyz/.well-known/x402.json)).
+
+<div align="center">
+<sub>Built by <a href="https://tetrac.xyz">Tetrac</a> · <a href="https://www.npmjs.com/package/@tetrac/sdk">npm</a> · <a href="https://github.com/tetrac-official/tetrac-ts-sdk/issues">Report an issue</a></sub>
+</div>

@@ -39,7 +39,7 @@ root config excludes `examples/`, which is exactly how `x402-payment.ts` once
 kept compiling against an `x402: { keypair }` option that no longer existed.
 
 Add new examples to that directory and to the table in the
-[README](../README.md#examples); nothing else is needed to get them checked.
+[README](../README.md#-examples); nothing else is needed to get them checked.
 
 ## Version constant
 

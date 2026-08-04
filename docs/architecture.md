@@ -3,14 +3,17 @@
 The package is one isomorphic core plus opt-in subpaths. Nothing runtime-specific
 is reachable from the main entry, which is what removes the bundler config.
 
-| Import | Runtime | Contents | gzip |
-| --- | --- | --- | --- |
-| `@tetrac/sdk` | anywhere | `TtcClient`, resources, errors, types | 5.0 KB |
-| `@tetrac/sdk/credentials` | anywhere | `CredentialProvider`, `MemoryCredentials`, `staticCredentials` | 0.1 KB |
-| `@tetrac/sdk/browser` | browser | `EncryptedVault` — AES-GCM at rest, non-extractable key | 2.1 KB |
-| `@tetrac/sdk/node` | Node | `EnvCredentials`, `resolveBaseUrlFromEnv` | 0.6 KB |
-| `@tetrac/sdk/crypto` | anywhere | account key derivation + CryptoES decryption | 1.5 KB |
-| `@tetrac/sdk/x402` | anywhere | `X402Signer` — needs the Solana optional peers | 1.3 KB |
+| Import | Runtime | Contents | gzip | budget |
+| --- | --- | --- | --- | --- |
+| `@tetrac/sdk` | anywhere | `TtcClient`, resources, errors, types | 5.1 KB | 7.8 KB |
+| `@tetrac/sdk/credentials` | anywhere | `CredentialProvider`, `MemoryCredentials`, `staticCredentials` | 0.1 KB | 1.0 KB |
+| `@tetrac/sdk/browser` | browser | `EncryptedVault` — AES-GCM at rest, non-extractable key | 2.1 KB | 3.9 KB |
+| `@tetrac/sdk/node` | Node | `EnvCredentials`, `resolveBaseUrlFromEnv` | 0.7 KB | 1.5 KB |
+| `@tetrac/sdk/crypto` | anywhere | account key derivation + CryptoES decryption | 1.5 KB | 2.9 KB |
+| `@tetrac/sdk/x402` | anywhere | `X402Signer` — needs the Solana optional peers | 1.3 KB | 2.9 KB |
+
+Sizes are measured by `npm run check:size`, which fails CI if an entry exceeds
+its budget — the core's size is the product, not a vanity metric.
 
 Two rules hold this together, and both are asserted by
 [`test/import-boundary.test.ts`](../test/import-boundary.test.ts) rather than left
