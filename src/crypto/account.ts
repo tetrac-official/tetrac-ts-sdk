@@ -1,10 +1,10 @@
 /**
  * Account crypto — wallet generation, key derivation, and CryptoES-compatible
- * encryption used to register a Tetracaccount from a CLI / server.
+ * encryption for a Tetrac account.
  *
  * This is a faithful port of the Tetrac rust CLI's `crypto.rs`, which in turn
  * matches the Tetrac web client. The schemes MUST stay byte-compatible or
- * accounts registered here cannot be decrypted / logged into elsewhere:
+ * accounts registered elsewhere cannot be decrypted / logged into here:
  *
  *   - apiKey       = PBKDF2-HMAC-SHA1(passkey, email.toLowerCase().trim(), 100k, 32B) → hex
  *   - hashedPasskey = SHA-256(passkey) → hex          (what the server stores)
@@ -12,8 +12,15 @@
  *   - solana/orderly = Ed25519 keypair (Solana 64-byte secret = seed||pubkey)
  *   - evm/evmSigning = secp256k1 keypair, address = keccak256(pubXY)[-20:]
  *
- * NODE ONLY: uses `node:crypto`. Registration is a CLI/server operation; the
- * rest of the SDK stays isomorphic.
+ * These are primitives, not an auth flow. Account registration and login are
+ * served by `@tetrac/login-sdk`; this module exists so a CLI or server can
+ * *decrypt* a wallet blob it already holds, or reproduce the derivations for
+ * cross-checking. What remains useful here is `cryptoEsDecrypt` + `deriveApiKey`.
+ *
+ * NODE ONLY, and reachable only via the `@tetrac/sdk/crypto` subpath: it imports
+ * `node:crypto` and `@solana/web3.js`. Nothing under the package's main entry
+ * may import this file — that is what lets `@tetrac/sdk` bundle for a browser
+ * with no aliases and no polyfills.
  */
 
 import {
@@ -24,10 +31,28 @@ import {
   pbkdf2Sync,
   randomBytes,
 } from "node:crypto";
-import { keccak_256 } from "@noble/hashes/sha3";
+// @noble/hashes v2 exports subpaths with explicit `.js` extensions.
+import { keccak_256 } from "@noble/hashes/sha3.js";
 import { Keypair } from "@solana/web3.js";
 import { TtcConfigError } from "../errors.js";
-import type { GeneratedEvmWallet, GeneratedSolanaKeypair } from "../types.js";
+
+// ── Wallet shapes ─────────────────────────────────────────────────────────────
+
+/** An Ed25519 keypair in Solana/Orderly format. */
+export interface GeneratedSolanaKeypair {
+  /** Base58 public key (the on-chain address). */
+  publicKey: string;
+  /** Hex of the 64-byte Solana secret key (`seed || publicKey`). */
+  secretKeyHex: string;
+}
+
+/** A secp256k1 wallet in EVM/Ethereum format. */
+export interface GeneratedEvmWallet {
+  /** `0x` + 40 hex chars. */
+  address: string;
+  /** `0x` + 64 hex chars. */
+  privateKey: string;
+}
 
 // ── Key derivation & hashing ──────────────────────────────────────────────────
 

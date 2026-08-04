@@ -22,8 +22,8 @@ export function resolveBaseUrl(): string {
   return fromEnv ? fromEnv : DEFAULT_BASE_URL;
 }
 
-/** SDK version, surfaced in the default `User-Agent`. */
-export const SDK_VERSION = "0.1.0";
+/** SDK version, surfaced in the default `User-Agent`. Keep in sync with package.json. */
+export const SDK_VERSION = "0.1.1";
 
 /** Default `User-Agent` sent with every request. */
 export const DEFAULT_USER_AGENT = `tetrac-sdk/${SDK_VERSION}`;

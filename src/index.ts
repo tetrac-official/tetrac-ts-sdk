@@ -1,6 +1,15 @@
 /**
  * @tetrac/sdk — TypeScript client for the TetracTrading API (https://tetrac.xyz).
  *
+ * This entry is isomorphic: it imports no Node built-in and touches no
+ * browser-only global, so it bundles for a browser or an edge runtime with no
+ * aliases and no polyfills. Anything that needs `node:*` lives behind a
+ * subpath — today that is `@tetrac/sdk/crypto`.
+ *
+ * **Account auth is not in this package.** Registration and login are served by
+ * `@tetrac/login-sdk`; bring the `authToken` + `publicKey` it mints and pass
+ * them to {@link TtcClient}.
+ *
  * @packageDocumentation
  */
 
@@ -38,23 +47,15 @@ export { DEFAULT_BASE_URL, SDK_VERSION, X402, HEADERS } from "./config.js";
 export { HttpClient, type FetchLike, type RequestOptions } from "./http.js";
 
 // Resources (for typing / advanced composition)
-export { AuthResource } from "./resources/auth.js";
 export { MarketsResource } from "./resources/markets.js";
 export { ScannerResource } from "./resources/scanner.js";
 export { IntelligenceResource } from "./resources/intelligence.js";
 export { ExchangesResource } from "./resources/exchanges.js";
 
-// Account crypto (Node only) — wallet generation, key derivation, CryptoES.
-export {
-  deriveApiKey,
-  hashPasskeyForServer,
-  generateSolanaKeypair,
-  generateEvmWallet,
-  cryptoEsEncrypt,
-  cryptoEsDecrypt,
-  randomPasskey,
-  generateEmail,
-} from "./auth/account.js";
+// Account crypto (wallet generation, key derivation, CryptoES) is NOT re-exported
+// here: it needs `node:crypto`, and pulling that into this entry is what forced
+// browser integrators to alias `crypto` in their bundler. Import it from
+// `@tetrac/sdk/crypto` on Node instead.
 
 // All API types
 export * from "./types.js";

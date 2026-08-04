@@ -393,72 +393,11 @@ export interface ExchangeResponse<T = Json> {
 }
 
 // ── Authentication / account ───────────────────────────────────────────────────
-
-/** An Ed25519 keypair in Solana/Orderly format. */
-export interface GeneratedSolanaKeypair {
-  /** Base58 public key (the on-chain address). */
-  publicKey: string;
-  /** Hex of the 64-byte Solana secret key (`seed || publicKey`). */
-  secretKeyHex: string;
-}
-
-/** A secp256k1 wallet in EVM/Ethereum format. */
-export interface GeneratedEvmWallet {
-  /** `0x` + 40 hex chars. */
-  address: string;
-  /** `0x` + 64 hex chars. */
-  privateKey: string;
-}
-
-/** Options for {@link AuthResource.register}. */
-export interface RegisterOptions {
-  /** Account email. Omit to auto-generate a throwaway `<base64url>@d<days>.box`. */
-  email?: string;
-  /** 64-char hex passkey. Omit to generate a random one. **Save it — it cannot be recovered.** */
-  passkey?: string;
-}
-
-/** Result of a successful {@link AuthResource.register}. */
-export interface RegisterResult {
-  success: true;
-  /** Session token (24h expiry) — use as `authToken` for session auth. */
-  authToken: string;
-  /** Email the account was registered with. */
-  email: string;
-  /** Passkey for this account. **Persist securely — required for future logins.** */
-  passkey: string;
-  /** Solana public key registered as the account identifier (`ttc-public-key`). */
-  publicKey: string;
-  /** Derived apiKey that decrypts the wallet blobs (PBKDF2 of passkey+email). */
-  apiKey: string;
-  /** The four generated wallets, with plaintext secrets for the caller to store. */
-  wallets: {
-    solana: GeneratedSolanaKeypair;
-    orderly: GeneratedSolanaKeypair;
-    evm: GeneratedEvmWallet;
-    evmSigning: GeneratedEvmWallet;
-  };
-  /** Ready-to-write `.env` variables (TTC_EMAIL, TTC_PASSKEY, TTC_AUTH_TOKEN, …). */
-  env: Record<string, string>;
-  /** Raw server response. */
-  raw: unknown;
-}
-
-/** Parameters for {@link AuthResource.login}. */
-export interface LoginParams {
-  email: string;
-  passkey: string;
-}
-
-/** Result of a successful {@link AuthResource.login}. */
-export interface LoginResult {
-  success: true;
-  /** Fresh session token (24h expiry). */
-  authToken: string;
-  /** Public key tied to the account, when the server returns it. */
-  publicKey?: string;
-  /** Sanitized user record (no passkey hash). */
-  user?: Record<string, Json>;
-  /** Raw server response. */
-  raw: unknown;
-}
+//
+// Register / login payload types used to live here, alongside an `AuthResource`
+// that posted the pre-`login-sdk` shape (`pubKey` + `hashedPasskey`) and got
+// `400 publicKey required` from production. Account auth belongs to
+// `@tetrac/login-sdk`; this SDK consumes the `authToken` + `publicKey` it mints.
+//
+// The wallet shapes those types referenced moved with their only producers, to
+// `@tetrac/sdk/crypto` (`GeneratedSolanaKeypair`, `GeneratedEvmWallet`).

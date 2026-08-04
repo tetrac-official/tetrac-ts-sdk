@@ -1,7 +1,8 @@
 import { PublicKey } from "@solana/web3.js";
 import { describe, expect, it } from "vitest";
+// Imported from the subpath, not the core entry — the core must not reach this
+// module at all. See `src/crypto/index.ts`.
 import {
-  TtcClient,
   cryptoEsDecrypt,
   cryptoEsEncrypt,
   deriveApiKey,
@@ -10,8 +11,7 @@ import {
   generateSolanaKeypair,
   hashPasskeyForServer,
   randomPasskey,
-  type FetchLike,
-} from "../src/index.js";
+} from "../src/crypto/index.js";
 
 const isLowerHex = (s: string, len?: number) =>
   /^[0-9a-f]+$/.test(s) && (len === undefined || s.length === len);
@@ -99,40 +99,5 @@ describe("generateEmail / randomPasskey", () => {
   it("emits the throwaway email shape and a 64-hex passkey", () => {
     expect(generateEmail()).toMatch(/^[A-Za-z0-9_-]+@d\d+\.box$/);
     expect(isLowerHex(randomPasskey(), 64)).toBe(true);
-  });
-});
-
-describe("ttc.auth.register (mock server)", () => {
-  it("sends the full client-generated wallet blob and returns credentials", async () => {
-    let captured: any;
-    const fetchImpl: FetchLike = async (url, init) => {
-      captured = { url, body: JSON.parse(init!.body as string), headers: Object.fromEntries(new Headers(init!.headers)) };
-      return new Response(JSON.stringify({ success: true, authToken: "tok-xyz", message: "ok" }), {
-        status: 200,
-        headers: { "content-type": "application/json" },
-      });
-    };
-    const ttc = new TtcClient({ fetch: fetchImpl });
-
-    const res = await ttc.auth.register({ email: "me@example.com", passkey: "a".repeat(64) });
-
-    // Request shape the server expects
-    expect(captured.url).toBe("https://tetrac.xyz/api/auth/register");
-    expect(captured.body.email).toBe("me@example.com");
-    expect(captured.body.pubKey).toBe(res.publicKey);
-    expect(captured.body.hashedPasskey).toBe(hashPasskeyForServer("a".repeat(64)));
-    for (const w of ["solana", "orderly", "evm", "evmSigning"]) {
-      expect(captured.body.clientGeneratedWallets[w].encryptedPrivateKey).toMatch(/^U2FsdGVkX1/); // base64 "Salted__"
-    }
-    // No auth header was attached (skipAuth)
-    expect(captured.headers["x-x402-payment"]).toBeUndefined();
-    expect(captured.headers["ttc-auth-token"]).toBeUndefined();
-
-    // Result is usable + decryptable
-    expect(res.authToken).toBe("tok-xyz");
-    expect(res.env.TTC_AUTH_TOKEN).toBe("tok-xyz");
-    expect(res.env.TTC_PUBLIC_KEY).toBe(res.publicKey);
-    const recovered = cryptoEsDecrypt(captured.body.clientGeneratedWallets.solana.encryptedPrivateKey, res.apiKey);
-    expect(recovered).toBe(res.wallets.solana.secretKeyHex);
   });
 });

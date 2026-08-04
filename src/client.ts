@@ -27,7 +27,6 @@ import {
 import { resolveBaseUrl } from "./config.js";
 import { TtcConfigError } from "./errors.js";
 import { type FetchLike, HttpClient } from "./http.js";
-import { AuthResource } from "./resources/auth.js";
 import { ExchangesResource } from "./resources/exchanges.js";
 import { IntelligenceResource } from "./resources/intelligence.js";
 import { MarketsResource } from "./resources/markets.js";
@@ -85,8 +84,6 @@ function resolveAuthenticator(options: TtcClientOptions): Authenticator {
 }
 
 export class TtcClient {
-  /** Register / log in to a Tetracaccount (public `/api/auth/*`). */
-  readonly auth: AuthResource;
   /** Real-time tickers, funding, open interest, listings, volume. */
   readonly markets: MarketsResource;
   /** Tetracmulti-timeframe technical scanner. */
@@ -118,7 +115,6 @@ export class TtcClient {
       onReceipt: options.onReceipt,
     });
 
-    this.auth = new AuthResource(this.http);
     this.markets = new MarketsResource(this.http);
     this.scanner = new ScannerResource(this.http);
     this.intelligence = new IntelligenceResource(this.http);

@@ -33,11 +33,33 @@
   "types": "./dist/index.d.ts",
   "exports": {
     ".": {
-      "types": "./dist/index.d.ts",
-      "import": "./dist/index.js",
-      "require": "./dist/index.cjs"
+      "import": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      },
+      "require": {
+        "types": "./dist/cjs/index.d.ts",
+        "default": "./dist/index.cjs"
+      }
+    },
+    "./crypto": {
+      "import": {
+        "types": "./dist/crypto/index.d.ts",
+        "default": "./dist/crypto/index.js"
+      },
+      "require": {
+        "types": "./dist/cjs/crypto/index.d.ts",
+        "default": "./dist/crypto/index.cjs"
+      }
     },
     "./package.json": "./package.json"
+  },
+  "typesVersions": {
+    "*": {
+      "crypto": [
+        "./dist/crypto/index.d.ts"
+      ]
+    }
   },
   "files": [
     "dist",
@@ -46,10 +68,12 @@
   ],
   "sideEffects": false,
   "engines": {
-    "node": ">=18"
+    "node": ">=20.19.0"
   },
   "scripts": {
-    "build": "tsup",
+    "build": "npm run build:js && npm run build:types",
+    "build:js": "tsup",
+    "build:types": "node scripts/build-types.mjs",
     "dev": "tsup --watch",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
@@ -58,15 +82,15 @@
     "prepublishOnly": "npm run clean && npm run typecheck && npm run test && npm run build"
   },
   "dependencies": {
-    "@noble/hashes": "^1.8.0",
-    "@solana/spl-token": "^0.4.9",
-    "@solana/web3.js": "^1.95.8"
+    "@noble/hashes": "2.2.0",
+    "@solana/spl-token": "0.4.15",
+    "@solana/web3.js": "1.98.4"
   },
   "devDependencies": {
-    "@types/node": "^20.14.0",
-    "tsup": "^8.3.5",
-    "typescript": "^5.6.3",
-    "vitest": "^2.1.8"
+    "@types/node": "26.1.2",
+    "tsup": "8.5.1",
+    "typescript": "7.0.2",
+    "vitest": "4.1.10"
   },
   "publishConfig": {
     "access": "public"
