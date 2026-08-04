@@ -8,7 +8,7 @@ Built to run the same way in a **browser** and in a **local trading agent**.
 
 - ✅ **Isomorphic core** — no Node built-ins, no Solana, no globals. Bundles for a
   browser, edge runtime, Node, Deno, or Bun with **zero bundler configuration**.
-- ✅ **3.7 KB gzipped** core; **5 packages** installed; **0 audit findings**.
+- ✅ **5 KB gzipped** core; **5 packages** installed; **0 audit findings**.
 - ✅ **Pluggable credentials** — `.env` on a server, encrypted-on-device in a
   browser, or memory-only. Same trading code, one line different.
 - ✅ Fully typed, tree-shakeable, correct ESM + CommonJS types in all four
@@ -38,12 +38,12 @@ is reachable from the main entry, which is what removes the bundler config.
 
 | Import | Runtime | Contents | gzip |
 | --- | --- | --- | --- |
-| `@tetrac/sdk` | anywhere | `TtcClient`, resources, errors, types | 3.7 KB |
+| `@tetrac/sdk` | anywhere | `TtcClient`, resources, errors, types | 5.0 KB |
 | `@tetrac/sdk/credentials` | anywhere | `CredentialProvider`, `MemoryCredentials`, `staticCredentials` | 0.1 KB |
-| `@tetrac/sdk/browser` | browser | `EncryptedVault` — AES-GCM at rest, non-extractable key | 2.2 KB |
-| `@tetrac/sdk/node` | Node | `EnvCredentials`, `resolveBaseUrlFromEnv` | 0.7 KB |
-| `@tetrac/sdk/crypto` | anywhere | account key derivation + CryptoES decryption | 1.6 KB |
-| `@tetrac/sdk/x402` | anywhere | `X402Signer` — needs the Solana optional peers | 1.4 KB |
+| `@tetrac/sdk/browser` | browser | `EncryptedVault` — AES-GCM at rest, non-extractable key | 2.1 KB |
+| `@tetrac/sdk/node` | Node | `EnvCredentials`, `resolveBaseUrlFromEnv` | 0.6 KB |
+| `@tetrac/sdk/crypto` | anywhere | account key derivation + CryptoES decryption | 1.5 KB |
+| `@tetrac/sdk/x402` | anywhere | `X402Signer` — needs the Solana optional peers | 1.3 KB |
 
 Two rules hold this together, and both are asserted by
 `test/import-boundary.test.ts` rather than left to discipline:
@@ -300,6 +300,35 @@ const { data } = await ttc.scanner.run({ symbol: "BTCUSDT", timeframe: "1h", bar
 
 One unified interface to **34 venues**.
 
+#### Typed reads
+
+Venue adapters disagree on everything — a balance is `balance` or `total` or
+`equity`, a price is `1.5` or `"1.5"` or `null`, an array is `data` or
+`data.positions`. These four wrappers normalize that into one shape, so you don't
+write the ~180 lines every integrator otherwise writes:
+
+| Method | Returns |
+| --- | --- |
+| `getPositions(exchange, credentials?)` | `Position[]` — flat positions omitted, side inferred from the sign of size when the venue omits a label |
+| `getBalance(exchange, credentials?)` | `Balance[]` — amounts stay strings, since venues report precision a JS number cannot hold |
+| `getOrders(exchange, credentials?)` | `OpenOrder[]` |
+| `getBestBidAsk(exchange, symbol, credentials?)` | `BestBidAsk` — handles the nested, flat, and Binance-style book shapes |
+
+```ts
+const positions = await ttc.exchanges.getPositions("hyperliquid");
+for (const p of positions) {
+  console.log(p.symbol, p.direction, p.size, p.pnl);
+}
+```
+
+Every normalized record carries `raw` — the venue's untouched row — so an
+unexpected shape degrades to "the typed fields are empty, look at `raw`" rather
+than to data loss. Unparseable numbers become `0`, never `NaN`; missing strings
+become `""`, never the literal text `[object Object]`; and display placeholders
+are your choice, not the SDK's.
+
+#### Raw dispatch
+
 ```ts
 // With a credentials provider configured, keys are resolved per call.
 const positions = await ttc.exchanges.read({ method: "getPositions", exchange: "binance" });
@@ -421,6 +450,28 @@ You do **not** need to pass `fetch` in a browser. Versions ≤ 0.1.1 invoked it 
 brand-checked native `fetch` throw `Illegal invocation`; integrators worked around
 it with `fetch: (i, n) => globalThis.fetch(i, n)`. Fixed, and covered by a
 regression test.
+
+## Examples
+
+Runnable, and typechecked in CI — [`examples/tsconfig.json`](./examples/tsconfig.json)
+points the package specifiers at source, so a breaking change fails in the commit
+that introduces it rather than after publish.
+
+| File | Shows |
+| --- | --- |
+| [`local-agent.ts`](./examples/local-agent.ts) | A trading agent on your own machine — `EnvCredentials`, typed reads |
+| [`browser-vault.ts`](./examples/browser-vault.ts) | The same code in a browser — `EncryptedVault`, keys never leave the device |
+| [`session-auth.ts`](./examples/session-auth.ts) | Market data with a session token |
+| [`scanner-signal.ts`](./examples/scanner-signal.ts) | Scan → size against real balances → place an order |
+| [`x402-payment.ts`](./examples/x402-payment.ts) | Pay-per-call auth, no account |
+| [`account-crypto.ts`](./examples/account-crypto.ts) | Recover a wallet secret from a stored blob |
+
+`local-agent.ts` and `browser-vault.ts` are deliberately the same program with
+one line different. That is the whole thesis of 0.2.
+
+```bash
+npx tsx examples/local-agent.ts
+```
 
 ## Migrating from 0.1.x
 

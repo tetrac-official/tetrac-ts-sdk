@@ -61,6 +61,20 @@ export { ScannerResource } from "./resources/scanner.js";
 export { IntelligenceResource } from "./resources/intelligence.js";
 export { ExchangesResource } from "./resources/exchanges.js";
 
+// Normalized exchange shapes, plus the primitives they are built from — exported
+// so callers can normalize a payload they fetched through `read()` themselves.
+export {
+  type Balance,
+  type BestBidAsk,
+  type OpenOrder,
+  type Position,
+  type PositionDirection,
+  toBalances,
+  toBestBidAsk,
+  toOrders,
+  toPositions,
+} from "./resources/normalize.js";
+
 // Account crypto (wallet generation, key derivation, CryptoES) is NOT re-exported
 // here. It used to be, and because it then imported `node:crypto`, every browser
 // integrator had to alias `crypto` in their bundler to compile. It is isomorphic

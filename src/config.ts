@@ -37,8 +37,10 @@ export function resolveBaseUrl(): string {
   return DEFAULT_BASE_URL;
 }
 
-/** SDK version, surfaced in the default `User-Agent`. Keep in sync with package.json. */
-export const SDK_VERSION = "0.1.1";
+// Generated from package.json by `scripts/sync-version.mjs` (runs on `prebuild`),
+// so the version can never be hand-edited into disagreement with the manifest.
+export { SDK_VERSION } from "./version.js";
+import { SDK_VERSION } from "./version.js";
 
 /** Default `User-Agent` sent with every request. */
 export const DEFAULT_USER_AGENT = `tetrac-sdk/${SDK_VERSION}`;

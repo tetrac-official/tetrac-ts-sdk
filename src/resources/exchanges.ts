@@ -14,6 +14,16 @@ import type { CredentialProvider } from "../credentials/index.js";
 import { hasCredentials } from "../credentials/index.js";
 import { TtcConfigError } from "../errors.js";
 import type { HttpClient } from "../http.js";
+import {
+  type Balance,
+  type BestBidAsk,
+  type OpenOrder,
+  type Position,
+  toBalances,
+  toBestBidAsk,
+  toOrders,
+  toPositions,
+} from "./normalize.js";
 import type {
   ExchangeActionRequest,
   ExchangeCredentials,
@@ -129,5 +139,48 @@ export class ExchangesResource {
     } finally {
       this.release(body.exchangeName);
     }
+  }
+
+  // ── Typed reads ─────────────────────────────────────────────────────────────
+  //
+  // Thin wrappers over `read()` that normalize the venue's payload into one
+  // shape. Field names, nesting, and numeric encoding differ across all 34
+  // adapters; without these every integrator writes the same ~180 lines, and the
+  // reference app did. See `./normalize.ts` for the rules and the venue quirks
+  // each one encodes.
+  //
+  // `read()` remains the escape hatch for anything these do not cover, and every
+  // normalized record carries `raw`.
+
+  /** Open positions. Flat positions (size 0) are omitted. */
+  async getPositions(
+    exchange: ExchangeName,
+    credentials?: ExchangeCredentials,
+  ): Promise<Position[]> {
+    const res = await this.read({ method: "getPositions", exchange, ...credentials });
+    return toPositions(res.data);
+  }
+
+  /** Collateral balances. Amounts stay strings — venues report precision a JS number cannot hold. */
+  async getBalance(exchange: ExchangeName, credentials?: ExchangeCredentials): Promise<Balance[]> {
+    const res = await this.read({ method: "getBalance", exchange, ...credentials });
+    return toBalances(res.data);
+  }
+
+  /** Resting orders. */
+  async getOrders(exchange: ExchangeName, credentials?: ExchangeCredentials): Promise<OpenOrder[]> {
+    const res = await this.read({ method: "getOrders", exchange, ...credentials });
+    return toOrders(res.data);
+  }
+
+  /** Top of book for one symbol. */
+  async getBestBidAsk(
+    exchange: ExchangeName,
+    symbol: string,
+    credentials?: ExchangeCredentials,
+  ): Promise<BestBidAsk> {
+    if (!symbol) throw new TtcConfigError("exchanges.getBestBidAsk requires a `symbol`.");
+    const res = await this.read({ method: "getBestBidAsk", exchange, symbol, ...credentials });
+    return toBestBidAsk(res.data);
   }
 }

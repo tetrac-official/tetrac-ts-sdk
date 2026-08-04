@@ -1,0 +1,34 @@
+{
+  // Examples are documentation that executes, so they rot silently unless the
+  // compiler reads them. The root tsconfig excludes `examples` (they are not
+  // shipped), which is exactly how `x402-payment.ts` kept compiling against an
+  // `x402: { keypair }` option that no longer existed.
+  //
+  // This lives in `examples/` rather than at the root so the editor's language
+  // server finds it too — VS Code resolves the nearest tsconfig, and the root
+  // one disowns these files, leaving them with default options and no @types/node.
+  //
+  // `paths` points the package specifiers at source, so this typechecks in the
+  // SDK's own repo (where `node_modules/@tetrac/sdk` does not exist) and catches
+  // a breaking change in the commit that introduces it rather than after publish.
+  //
+  // Run via `npm run typecheck:examples`, included in `npm run typecheck`.
+  "extends": "../tsconfig.json",
+  "compilerOptions": {
+    "noEmit": true,
+    "rootDir": "..",
+    "paths": {
+      "@tetrac/sdk": ["../src/index.ts"],
+      "@tetrac/sdk/crypto": ["../src/crypto/index.ts"],
+      "@tetrac/sdk/x402": ["../src/x402/index.ts"],
+      "@tetrac/sdk/credentials": ["../src/credentials/index.ts"],
+      "@tetrac/sdk/node": ["../src/node/index.ts"],
+      "@tetrac/sdk/browser": ["../src/browser/index.ts"]
+    }
+  },
+  // MUST be restated: `exclude` is inherited from the root config, which lists
+  // "examples", and `exclude` filters `include` — without this the whole file is
+  // a silent no-op.
+  "exclude": ["../node_modules", "../dist", "../test"],
+  "include": [".", "../src"]
+}

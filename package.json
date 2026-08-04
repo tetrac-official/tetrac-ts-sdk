@@ -1,6 +1,6 @@
 {
   "name": "@tetrac/sdk",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "description": "TypeScript SDK for the TetracTrading API (tetrac.xyz) — multi-exchange market data, the Tetractechnical scanner, market intelligence, and trade execution, with built-in Solana x402 micropayment auth.",
   "keywords": [
     "ttc",
@@ -127,11 +127,14 @@
     "build:js": "tsup",
     "build:types": "node scripts/build-types.mjs",
     "dev": "tsup --watch",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsc --noEmit && npm run typecheck:examples",
     "test": "vitest run",
     "test:watch": "vitest",
     "clean": "rm -rf dist",
-    "prepublishOnly": "npm run clean && npm run typecheck && npm run test && npm run build"
+    "prepublishOnly": "npm run clean && npm run typecheck && npm run test && npm run build",
+    "sync:version": "node scripts/sync-version.mjs",
+    "prebuild": "node scripts/sync-version.mjs",
+    "typecheck:examples": "tsc -p examples/tsconfig.json"
   },
   "dependencies": {
     "@noble/ciphers": "2.2.0",

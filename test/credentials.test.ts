@@ -187,3 +187,68 @@ describe("credential resolution in ttc.exchanges", () => {
     expect(released).toEqual(["binance"]);
   });
 });
+
+/**
+ * Typed exchange reads — the wrappers that replace an integrator's own
+ * normalizers. Shape-level behaviour is covered in `test/normalize.test.ts`;
+ * this asserts the plumbing: right method dispatched, credentials resolved,
+ * normalized result returned.
+ */
+describe("typed exchange reads", () => {
+  const respond = (data: unknown) => {
+    const bodies: Array<Record<string, unknown>> = [];
+    const fetchImpl: FetchLike = async (_url, init) => {
+      bodies.push(JSON.parse(init!.body as string));
+      return new Response(JSON.stringify({ success: true, data }), {
+        headers: { "content-type": "application/json" },
+      });
+    };
+    const ttc = new TtcClient({
+      authToken: "t",
+      publicKey: "p",
+      fetch: fetchImpl,
+      credentials: staticCredentials({ binance: CREDS }),
+    });
+    return { ttc, bodies };
+  };
+
+  it("getPositions dispatches getPositions and normalizes", async () => {
+    const { ttc, bodies } = respond({ positions: [{ symbol: "BTCUSDT", positionAmt: "-0.5" }] });
+    const positions = await ttc.exchanges.getPositions("binance");
+    expect(bodies[0]).toMatchObject({ method: "getPositions", exchangeName: "binance", credentials: CREDS });
+    expect(positions).toEqual([expect.objectContaining({ symbol: "BTCUSDT", direction: "short", size: 0.5 })]);
+  });
+
+  it("getBalance dispatches getBalance and normalizes", async () => {
+    const { ttc, bodies } = respond([{ asset: "USDT", balance: "1000", available: "900" }]);
+    const balances = await ttc.exchanges.getBalance("binance");
+    expect(bodies[0]).toMatchObject({ method: "getBalance" });
+    expect(balances).toEqual([expect.objectContaining({ asset: "USDT", balance: "1000" })]);
+  });
+
+  it("getOrders dispatches getOrders and normalizes", async () => {
+    const { ttc, bodies } = respond({ orders: [{ orderId: 7, symbol: "BTCUSDT", side: "SELL" }] });
+    const orders = await ttc.exchanges.getOrders("binance");
+    expect(bodies[0]).toMatchObject({ method: "getOrders" });
+    expect(orders).toEqual([expect.objectContaining({ id: "7", side: "sell" })]);
+  });
+
+  it("getBestBidAsk sends the symbol and returns a mid", async () => {
+    const { ttc, bodies } = respond({ bestBid: { price: "100", quantity: "1" }, bestAsk: { price: "102", quantity: "1" } });
+    const book = await ttc.exchanges.getBestBidAsk("binance", "BTCUSDT");
+    expect(bodies[0]).toMatchObject({ method: "getBestBidAsk", params: { symbol: "BTCUSDT" } });
+    expect(book).toMatchObject({ bid: 100, ask: 102, mid: 101 });
+  });
+
+  it("getBestBidAsk rejects an empty symbol before hitting the network", async () => {
+    const { ttc, bodies } = respond({});
+    await expect(ttc.exchanges.getBestBidAsk("binance", "")).rejects.toThrow(TtcConfigError);
+    expect(bodies).toHaveLength(0);
+  });
+
+  it("accepts inline credentials, overriding the provider", async () => {
+    const { ttc, bodies } = respond([]);
+    await ttc.exchanges.getBalance("binance", { apiKey: "inline", apiSecret: "s2" });
+    expect(bodies[0]!.credentials).toMatchObject({ apiKey: "inline", apiSecret: "s2" });
+  });
+});
